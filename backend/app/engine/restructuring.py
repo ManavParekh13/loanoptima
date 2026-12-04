@@ -7,7 +7,7 @@ from decimal import Decimal, localcontext
 from app.engine.amortization import EmiChange, LoanTerms, RateChange, RateChangeMode
 from app.engine.emi import calculate_emi
 from app.engine.errors import EngineValidationError
-from app.engine.money import D, ENGINE_CONTEXT, HUNDRED, ONE, ZERO
+from app.engine.money import ENGINE_CONTEXT, HUNDRED, ONE, ZERO, D
 
 MAX_EMI_INCREASE_PERCENT = Decimal(500)
 

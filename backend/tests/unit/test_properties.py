@@ -56,7 +56,9 @@ def test_property2_prepayment_never_increases_interest(p, r, n, extra, period):
 
 
 @PROFILE
-@given(principals, rates, st.integers(min_value=2, max_value=360), st.decimals(min_value="1.001", max_value=3, places=3))
+@given(
+    principals, rates, st.integers(min_value=2, max_value=360), st.decimals(min_value="1.001", max_value=3, places=3)
+)
 def test_property3_emi_acceleration_never_increases_tenure(p, r, n, factor):
     base = generate_schedule(LoanTerms(p, r, n))
     faster = generate_schedule(LoanTerms(p, r, n), emi_changes=[EmiChange(1, factor)])

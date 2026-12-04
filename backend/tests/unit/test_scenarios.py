@@ -99,8 +99,9 @@ def test_financed_fees_increase_new_principal():
 
 
 def test_optimizer_ranks_deterministically_and_respects_budget():
-    c = OptimizationConstraints(monthly_budget=Decimal(10_000), lump_sum_available=Decimal(200_000),
-                                market_rate=Decimal("7.6"))
+    c = OptimizationConstraints(
+        monthly_budget=Decimal(10_000), lump_sum_available=Decimal(200_000), market_rate=Decimal("7.6")
+    )
     a, b = optimize(HOME, c), optimize(HOME, c)
     assert [e.candidate.name for e in a.ranked] == [e.candidate.name for e in b.ranked]
     for e in a.ranked:

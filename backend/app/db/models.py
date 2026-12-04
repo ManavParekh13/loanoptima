@@ -51,9 +51,7 @@ def _in(column: str, values: tuple[str, ...]) -> str:
 
 
 class TimestampMixin:
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
@@ -75,13 +73,9 @@ class Loan(TimestampMixin, Base):
         CheckConstraint("principal > 0", name="ck_loans_principal_positive"),
         CheckConstraint("outstanding_principal > 0", name="ck_loans_outstanding_positive"),
         CheckConstraint("outstanding_principal <= principal", name="ck_loans_outstanding_le_principal"),
-        CheckConstraint(
-            "annual_interest_rate >= 0 AND annual_interest_rate <= 100", name="ck_loans_rate_range"
-        ),
+        CheckConstraint("annual_interest_rate >= 0 AND annual_interest_rate <= 100", name="ck_loans_rate_range"),
         CheckConstraint("tenure_months > 0 AND tenure_months <= 1200", name="ck_loans_tenure_range"),
-        CheckConstraint(
-            "remaining_months > 0 AND remaining_months <= tenure_months", name="ck_loans_remaining_range"
-        ),
+        CheckConstraint("remaining_months > 0 AND remaining_months <= tenure_months", name="ck_loans_remaining_range"),
         CheckConstraint("emi IS NULL OR emi > 0", name="ck_loans_emi_positive"),
         CheckConstraint(
             "prepayment_penalty_percent >= 0 AND prepayment_penalty_percent <= 100",
@@ -125,13 +119,13 @@ class Scenario(Base):
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     scenario_type: Mapped[str] = mapped_column(String(32), nullable=False)
     parameters_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     loan: Mapped[Loan] = relationship(back_populates="scenarios")
     calculations: Mapped[list[Calculation]] = relationship(
-        back_populates="scenario", cascade="all, delete-orphan", passive_deletes=True,
+        back_populates="scenario",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
         order_by="Calculation.created_at",
     )
 
@@ -159,13 +153,13 @@ class Calculation(Base):
     months_to_completion: Mapped[int] = mapped_column(Integer, nullable=False)
     interest_saved: Mapped[Decimal] = mapped_column(Money, nullable=False, default=Decimal(0))
     tenure_saved: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     scenario: Mapped[Scenario] = relationship(back_populates="calculations")
     entries: Mapped[list[AmortizationEntry]] = relationship(
-        back_populates="calculation", cascade="all, delete-orphan", passive_deletes=True,
+        back_populates="calculation",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
         order_by="AmortizationEntry.period",
     )
 
@@ -224,6 +218,4 @@ class RefinancingPrediction(Base):
     deterministic_worthwhile: Mapped[bool] = mapped_column(Boolean, nullable=False)
     confidence: Mapped[str] = mapped_column(String(16), nullable=False)
     model_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
