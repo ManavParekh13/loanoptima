@@ -1,0 +1,89 @@
+{
+  "mode": "api",
+  "run_at": "2026-12-04T18:31:26+00:00",
+  "python": "3.12.16",
+  "machine": "x86_64",
+  "results": [
+    {
+      "name": "api_calculate_cold",
+      "n": 100,
+      "p50_ms": 14.91,
+      "p95_ms": 18.59,
+      "p99_ms": 20.4,
+      "mean_ms": 14.33,
+      "max_ms": 20.97
+    },
+    {
+      "name": "api_calculate_warm",
+      "n": 100,
+      "p50_ms": 7.06,
+      "p95_ms": 8.62,
+      "p99_ms": 9.7,
+      "mean_ms": 7.04,
+      "max_ms": 14.93
+    },
+    {
+      "name": "api_scenario_create",
+      "n": 100,
+      "p50_ms": 15.95,
+      "p95_ms": 21.58,
+      "p99_ms": 30.7,
+      "mean_ms": 15.93,
+      "max_ms": 32.42
+    },
+    {
+      "name": "api_calculate_cold",
+      "n": 1000,
+      "p50_ms": 16.24,
+      "p95_ms": 20.83,
+      "p99_ms": 25.21,
+      "mean_ms": 15.62,
+      "max_ms": 61.21
+    },
+    {
+      "name": "api_calculate_warm",
+      "n": 1000,
+      "p50_ms": 6.99,
+      "p95_ms": 8.78,
+      "p99_ms": 11.68,
+      "mean_ms": 7.13,
+      "max_ms": 54.84
+    },
+    {
+      "name": "api_scenario_create",
+      "n": 1000,
+      "p50_ms": 17.24,
+      "p95_ms": 21.79,
+      "p99_ms": 25.37,
+      "mean_ms": 17.03,
+      "max_ms": 62.58
+    },
+    {
+      "name": "api_calculate_cold",
+      "n": 10000,
+      "p50_ms": 13.94,
+      "p95_ms": 25.22,
+      "p99_ms": 35.1,
+      "mean_ms": 14.77,
+      "max_ms": 81.29
+    },
+    {
+      "name": "api_calculate_warm",
+      "n": 10000,
+      "p50_ms": 7.48,
+      "p95_ms": 11.6,
+      "p99_ms": 14.83,
+      "mean_ms": 7.94,
+      "max_ms": 71.12
+    },
+    {
+      "name": "api_scenario_create",
+      "n": 1000,
+      "p50_ms": 17.31,
+      "p95_ms": 22.28,
+      "p99_ms": 26.59,
+      "mean_ms": 17.21,
+      "max_ms": 64.25
+    }
+  ]
+}

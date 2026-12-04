@@ -68,7 +68,7 @@ def _q(value: float, places: str) -> Decimal:
 
 def generate_synthetic(n: int, seed: int) -> list[Sample]:
     """Sample loans + offers from documented ranges; label with the engine."""
-    rng = random.Random(seed)  # noqa: S311 - simulation, not cryptography
+    rng = random.Random(seed)  # noqa: S311  # nosec B311 - seeded simulation, not cryptography
     out: list[Sample] = []
     while len(out) < n:
         outstanding = _q(10 ** rng.uniform(5, 7.3), "1")  # ~1L to ~2Cr

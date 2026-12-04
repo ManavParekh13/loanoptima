@@ -1,0 +1,71 @@
+{
+  "mode": "engine",
+  "run_at": "2026-12-04T17:56:39+00:00",
+  "python": "3.12.10",
+  "machine": "AMD64",
+  "results": [
+    {
+      "name": "engine_schedule",
+      "n": 100,
+      "p50_ms": 1.39,
+      "p95_ms": 3.94,
+      "p99_ms": 5.74,
+      "mean_ms": 1.64,
+      "max_ms": 6.14
+    },
+    {
+      "name": "engine_scenario_vs_baseline",
+      "n": 100,
+      "p50_ms": 3.05,
+      "p95_ms": 8.08,
+      "p99_ms": 9.69,
+      "mean_ms": 3.48,
+      "max_ms": 9.92
+    },
+    {
+      "name": "engine_schedule",
+      "n": 1000,
+      "p50_ms": 1.2,
+      "p95_ms": 3.51,
+      "p99_ms": 4.97,
+      "mean_ms": 1.37,
+      "max_ms": 6.88
+    },
+    {
+      "name": "engine_scenario_vs_baseline",
+      "n": 1000,
+      "p50_ms": 2.34,
+      "p95_ms": 6.66,
+      "p99_ms": 9.0,
+      "mean_ms": 2.73,
+      "max_ms": 11.14
+    },
+    {
+      "name": "engine_schedule",
+      "n": 10000,
+      "p50_ms": 1.17,
+      "p95_ms": 3.48,
+      "p99_ms": 5.11,
+      "mean_ms": 1.38,
+      "max_ms": 11.47
+    },
+    {
+      "name": "engine_scenario_vs_baseline",
+      "n": 10000,
+      "p50_ms": 2.33,
+      "p95_ms": 6.19,
+      "p99_ms": 8.54,
+      "mean_ms": 2.66,
+      "max_ms": 17.65
+    },
+    {
+      "name": "engine_optimize_full",
+      "n": 200,
+      "p50_ms": 11.48,
+      "p95_ms": 30.03,
+      "p99_ms": 37.7,
+      "mean_ms": 13.59,
+      "max_ms": 42.82
+    }
+  ]
+}
