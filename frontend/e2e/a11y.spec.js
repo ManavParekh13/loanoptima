@@ -134,5 +134,7 @@ test('refinancing with ML assessment', async ({ page }, info) => {
   await page.goto(`/loans/${loanId}/refinance?market=7.25`);
   await page.getByRole('button', { name: 'Analyse refinancing' }).click();
   await expect(page.getByRole('heading', { name: 'ML opportunity assessment' })).toBeVisible();
+  await page.getByRole('button', { name: 'Record outcome' }).first().click();
+  await expect(page.getByRole('form', { name: 'Record outcome' })).toBeVisible();
   await audit(page, 'refinancing', info);
 });

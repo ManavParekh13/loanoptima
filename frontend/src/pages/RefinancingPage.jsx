@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PastAnalyses from '../components/PastAnalyses';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { ErrorBanner, Field, Loading, LoanTabs, PageHeader, StatCard } from '../components/ui';
 import { useAsync } from '../hooks/useAsync';
@@ -39,6 +40,7 @@ export default function RefinancingPage() {
     finance_fees: false,
   });
   const [res, setRes] = useState(null);
+  const [historyKey, setHistoryKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
@@ -56,6 +58,7 @@ export default function RefinancingPage() {
     if (form.new_tenure_months !== '') p.new_tenure_months = parseInt(form.new_tenure_months, 10);
     try {
       setRes(await api.refinance(loanId, p));
+      setHistoryKey((k) => k + 1);
     } catch (err) {
       setError(err);
     } finally {
@@ -181,6 +184,7 @@ export default function RefinancingPage() {
               </div>
             </>
           )}
+          <PastAnalyses loanId={loanId} key={historyKey} />
         </div>
       </div>
     </>

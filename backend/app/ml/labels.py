@@ -15,3 +15,6 @@ MIN_SAVING_FRACTION = Decimal("0.01")
 
 def label_rule(net_savings: Decimal, outstanding: Decimal) -> int:
     return int(net_savings >= max(MIN_SAVING, outstanding * MIN_SAVING_FRACTION))
+
+
+LABEL_RULE_TEXT = "net_savings >= max(25000, 1% of outstanding_principal)"

@@ -1,33 +1,30 @@
 """Train the refinancing opportunity model.
 
-    python -m app.ml.train --out ../ml/models --samples 6000 --seed 42
+    python -m app.ml.train --out ../ml/models --samples 6000 --seed 42           # synthetic (default)
+    python -m app.ml.train --data outcomes.csv --provenance "..." --version refinance-v2   # real outcomes
 
-DATA GOVERNANCE: no real-world borrower data is available, so the training
-set is SYNTHETIC. Loans and market offers are sampled from documented ranges
-and each one is labelled by the deterministic engine:
+DATA GOVERNANCE. The shipped model is trained on SYNTHETIC data: loans and
+offers sampled from documented ranges, each labelled by the deterministic
+engine (refinance_worthwhile = net_savings >= max(25,000, 1% of outstanding)).
+Its metrics measure agreement with that rule, nothing about real borrowers.
 
-    refinance_worthwhile = 1  if  net_savings >= max(25,000, 1% of outstanding)
-                         = 0  otherwise
+Real outcomes recorded through the API can be exported with
+``python -m app.ml.export_outcomes`` and trained on with ``--data``. That path
+demands a provenance statement, validates the schema and ranges, needs enough
+examples of both classes, and records the dataset type, size and SHA-256 in
+the model metadata, so every prediction states what it was trained on.
 
-The dataset, metadata and every API response that uses the model are
-explicitly marked ``synthetic``. Metrics measure how well the model ranks
-opportunities relative to that rule - they say nothing about real borrowers.
-
-Pipeline: generate -> validate -> features -> train/test split -> train
-(LogisticRegression, RandomForest) -> evaluate -> select -> serialize
-(model.pkl, scaler.pkl, feature_config.json, model_metadata.json).
+Pipeline: dataset -> train/test split -> train (LogisticRegression,
+RandomForest) -> evaluate -> select -> serialize (model.pkl, scaler.pkl,
+feature_config.json, model_metadata.json).
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import platform
-import random
-from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal
 from pathlib import Path
 
 import joblib
@@ -46,49 +43,18 @@ from sklearn.metrics import (
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
-from app.engine.amortization import LoanTerms
-from app.engine.errors import EngineValidationError
-from app.engine.refinance import RefinanceOffer, analyze_refinance
-from app.ml.features import MODEL_FEATURES, FeatureError, features_from_analysis
-from app.ml.labels import label_rule
+from app.ml.datasets import (
+    MIN_PER_CLASS,
+    MIN_REAL_SAMPLES,
+    Dataset,
+    DatasetError,
+    generate_synthetic,
+    load_real_csv,
+    write_csv,
+)
+from app.ml.features import MODEL_FEATURES
 
 SIMPLICITY_MARGIN = 0.01  # RF must beat LR's ROC-AUC by this much to be chosen
-
-
-@dataclass
-class Sample:
-    features: dict[str, float]
-    label: int
-    net_savings: float
-
-
-def _q(value: float, places: str) -> Decimal:
-    return Decimal(str(value)).quantize(Decimal(places))
-
-
-def generate_synthetic(n: int, seed: int) -> list[Sample]:
-    """Sample loans + offers from documented ranges; label with the engine."""
-    rng = random.Random(seed)  # noqa: S311  # nosec B311 - seeded simulation, not cryptography
-    out: list[Sample] = []
-    while len(out) < n:
-        outstanding = _q(10 ** rng.uniform(5, 7.3), "1")  # ~1L to ~2Cr
-        current = _q(rng.uniform(6.5, 14.0), "0.01")
-        market = _q(min(max(float(current) + rng.gauss(-0.9, 1.1), 5.5), 16.0), "0.01")
-        remaining = rng.randint(6, 300)
-        offer = RefinanceOffer(
-            new_rate=market,
-            processing_fee_percent=_q(rng.uniform(0, 1.5), "0.01"),
-            fixed_fees=_q(rng.uniform(0, 30_000), "1"),
-            foreclosure_penalty_percent=_q(rng.choice([0, 0, 0, 1, 2, rng.uniform(0, 3)]), "0.01"),
-        )
-        try:
-            terms = LoanTerms(outstanding, current, remaining)
-            analysis = analyze_refinance(terms, offer)
-            feats = features_from_analysis(terms, offer, analysis)
-        except (EngineValidationError, FeatureError):
-            continue  # validation step: drop invalid draws
-        out.append(Sample(feats.values, label_rule(analysis.net_savings, outstanding), float(analysis.net_savings)))
-    return out
 
 
 def _metrics(y_true: np.ndarray, proba: np.ndarray) -> dict[str, object]:
@@ -104,20 +70,18 @@ def _metrics(y_true: np.ndarray, proba: np.ndarray) -> dict[str, object]:
 
 
 def train(
-    out_dir: Path, samples: int = 6000, seed: int = 42, version: str = "refinance-v1", dataset_csv: Path | None = None
+    out_dir: Path,
+    samples: int = 6000,
+    seed: int = 42,
+    version: str = "refinance-v1",
+    dataset_csv: Path | None = None,
+    data: Dataset | None = None,
 ) -> dict[str, object]:
-    data = generate_synthetic(samples, seed)
-    X = np.array([[s.features[f] for f in MODEL_FEATURES] for s in data], dtype=float)
-    y = np.array([s.label for s in data], dtype=int)
-
-    if dataset_csv is not None:
-        dataset_csv.parent.mkdir(parents=True, exist_ok=True)
-        with dataset_csv.open("w", newline="") as fh:
-            w = csv.writer(fh)
-            w.writerow(["# SYNTHETIC DATA - generated by app.ml.train, not real borrower data"])
-            w.writerow([*MODEL_FEATURES, "net_savings", "refinance_worthwhile"])
-            for s in data:
-                w.writerow([*(s.features[f] for f in MODEL_FEATURES), s.net_savings, s.label])
+    data = data if data is not None else generate_synthetic(samples, seed)
+    X = np.array(data.X, dtype=float)
+    y = np.array(data.y, dtype=int)
+    if dataset_csv is not None and data.kind == "SYNTHETIC":
+        write_csv(data, dataset_csv)
 
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=seed, stratify=y)
     scaler = StandardScaler().fit(X_train)
@@ -151,20 +115,23 @@ def train(
         "training_max": dict(zip(MODEL_FEATURES, X_train.max(axis=0).round(6).tolist(), strict=True)),
     }
     (target / "feature_config.json").write_text(json.dumps(feature_config, indent=2))
+    dataset: dict[str, object] = {
+        "type": data.kind,
+        "description": data.description,
+        "samples": len(data),
+        "positive_rate": round(float(y.mean()), 4),
+        "label_rule": data.label_rule,
+    }
+    if data.kind == "SYNTHETIC":
+        dataset["seed"] = data.seed
+    else:
+        dataset.update(provenance=data.provenance, source=data.source, sha256=data.sha256)
     metadata = {
         "model_version": version,
         "selected_model": selected,
         "selection_rule": f"roc_auc; random_forest only if it beats logistic_regression by > {SIMPLICITY_MARGIN}",
         "trained_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        "dataset": {
-            "type": "SYNTHETIC",
-            "description": "Loans and offers sampled from documented ranges; labels from the deterministic engine. "
-            "Not real-world financial data.",
-            "samples": len(data),
-            "seed": seed,
-            "positive_rate": round(float(y.mean()), 4),
-            "label_rule": "net_savings >= max(25000, 1% of outstanding_principal)",
-        },
+        "dataset": dataset,
         "split": {"test_size": 0.2, "stratified": True, "train": len(y_train), "test": len(y_test)},
         "evaluation": evaluation,
         "thresholds": {"high": 0.7, "medium": 0.4},
@@ -175,16 +142,34 @@ def train(
     return metadata
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Train the LoanOptima refinancing model (synthetic data).")
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Train the LoanOptima refinancing model.")
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[3] / "ml" / "models")
-    parser.add_argument("--samples", type=int, default=6000)
+    parser.add_argument("--samples", type=int, default=6000, help="synthetic examples to generate")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--version", default="refinance-v1")
-    parser.add_argument("--dataset-csv", type=Path, default=None)
-    args = parser.parse_args()
-    meta = train(args.out, args.samples, args.seed, args.version, args.dataset_csv)
-    print(json.dumps({"selected": meta["selected_model"], "evaluation": meta["evaluation"]}, indent=2))
+    parser.add_argument("--dataset-csv", type=Path, default=None, help="also write the synthetic dataset here")
+    parser.add_argument("--data", type=Path, default=None, help="CSV of REAL recorded outcomes (see export_outcomes)")
+    parser.add_argument("--provenance", default="", help="required with --data: source and labelling of the data")
+    parser.add_argument("--min-samples", type=int, default=MIN_REAL_SAMPLES)
+    parser.add_argument("--min-per-class", type=int, default=MIN_PER_CLASS)
+    args = parser.parse_args(argv)
+
+    data = None
+    if args.data is not None:
+        try:
+            data = load_real_csv(
+                args.data, provenance=args.provenance, min_samples=args.min_samples, min_per_class=args.min_per_class
+            )
+        except DatasetError as exc:
+            parser.error(f"cannot train on {args.data}: {exc}")
+    meta = train(args.out, args.samples, args.seed, args.version, args.dataset_csv, data)
+    print(
+        json.dumps(
+            {"selected": meta["selected_model"], "dataset": meta["dataset"], "evaluation": meta["evaluation"]},
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

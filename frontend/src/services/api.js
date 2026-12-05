@@ -139,4 +139,6 @@ export const api = {
 
   optimize: (loanId, data) => request('POST', `/loans/${loanId}/optimize`, data),
   refinance: (loanId, data) => request('POST', `/loans/${loanId}/refinancing-analysis`, data),
+  pastAnalyses: (loanId) => request('GET', `/loans/${loanId}/refinancing-analyses`),
+  recordOutcome: (predictionId, data) => request('PUT', `/refinancing-analyses/${predictionId}/outcome`, data),
 };

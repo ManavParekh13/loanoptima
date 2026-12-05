@@ -126,8 +126,15 @@ The response contains deterministic figures (`current_emi`, `new_emi`,
 `current_total_interest`, `new_total_interest`, `gross_interest_saving`, a
 fee breakdown, `net_savings`, `breakeven_month` and the authoritative
 `worthwhile`), plus `recommendation` and
-`ml {available, opportunity_score, opportunity_level, confidence, model_version, model_type, training_data:"SYNTHETIC", drivers[], note}`
-and `disclaimer`. Each call is recorded in `refinancing_predictions`.
+`ml {available, opportunity_score, opportunity_level, confidence, model_version, model_type, training_data, drivers[], note}`,
+`prediction_id` and `disclaimer`. Each call is recorded in
+`refinancing_predictions` together with its model inputs. `training_data` and
+`note` come from the served model's metadata (`SYNTHETIC` today).
+
+| | |
+|---|---|
+| `GET /loans/{loan_id}/refinancing-analyses?limit=20` | recent analyses with any recorded `outcome` |
+| `PUT /refinancing-analyses/{prediction_id}/outcome` `{refinanced, realized_net_savings?, refinanced_on?, notes?}` | record or update what actually happened. `realized_net_savings` is required when `refinanced` is true and not allowed otherwise. The response includes `worthwhile`: the training label, or `null` when the loan was not refinanced. Owner only (403/404) |
 
 ## Disclaimer
 

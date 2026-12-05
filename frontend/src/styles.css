@@ -304,3 +304,10 @@ input[disabled], select[disabled] { opacity: 0.65; }
 .resets__row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.75rem; align-items: end; }
 .resets__row .btn { margin-bottom: 1rem; }
 @media (max-width: 640px) { .resets__row { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- past refinancing analyses ---------- */
+.past__item { padding: 0.6rem 0; border-top: 1px solid var(--border); }
+.past__item:first-child { border-top: 0; }
+.past__row { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.past__row .badge { margin-left: 0.4rem; }
+.past__form { margin-top: 0.75rem; padding: 0.75rem; background: var(--surface-2); border-radius: 10px; }
