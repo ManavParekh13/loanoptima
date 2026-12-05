@@ -13,7 +13,7 @@ from app.api.routes import auth, health, loans, optimization, refinancing, scena
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError, error_body
 from app.core.logging import configure_logging, request_id_var
-from app.core.middleware import RateLimitMiddleware, RequestContextMiddleware
+from app.core.middleware import MemoryCounter, RateLimitMiddleware, RedisCounter, RequestContextMiddleware
 from app.engine.errors import EngineValidationError
 from app.ml.predict import get_registry
 
@@ -99,7 +99,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(app)
 
     # Order: last added runs first. CORS outermost so even 429s carry CORS headers.
-    app.add_middleware(RateLimitMiddleware, per_minute=settings.rate_limit_per_minute)
+    counter = RedisCounter.from_url(settings.redis_url) if settings.redis_url else MemoryCounter()
+    app.add_middleware(
+        RateLimitMiddleware,
+        per_minute=settings.rate_limit_per_minute,
+        auth_per_minute=settings.auth_rate_limit_per_minute,
+        counter=counter,
+    )
     app.add_middleware(RequestContextMiddleware, production=settings.environment == "production")
     app.add_middleware(
         CORSMiddleware,

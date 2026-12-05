@@ -83,11 +83,13 @@ def refinance_terms(terms: LoanTerms, offer: RefinanceOffer) -> tuple[LoanTerms,
         fees = processing + offer.fixed_fees + foreclosure
         financed = fees if offer.finance_fees else ZERO
         upfront = ZERO if offer.finance_fees else fees
+        # The new loan is a plain fixed-rate amortizing loan with the same installment frequency.
         new_terms = LoanTerms(
             principal=base_amount + financed,
             annual_rate=offer.new_rate,
             months=offer.new_tenure_months or terms.months,
             first_payment_date=terms.first_payment_date,
+            period_months=terms.period_months,
         )
         return new_terms, processing, foreclosure, financed, upfront
 
@@ -103,16 +105,17 @@ def analyze_refinance(terms: LoanTerms, offer: RefinanceOffer, current: Schedule
         net = current.total_payment - (refinanced.total_payment + upfront)
 
         # Breakeven: first month where cumulative payment savings cover upfront costs.
+        # Both schedules share the installment frequency, so they line up installment by installment.
         breakeven: int | None = None
         if net > ZERO:
             cumulative = -upfront
-            horizon = max(current.months, refinanced.months)
-            for i in range(horizon):
-                cur = current.installments[i].total_payment if i < current.months else ZERO
-                new = refinanced.installments[i].total_payment if i < refinanced.months else ZERO
+            n_cur, n_new = len(current.installments), len(refinanced.installments)
+            for i in range(max(n_cur, n_new)):
+                cur = current.installments[i].total_payment if i < n_cur else ZERO
+                new = refinanced.installments[i].total_payment if i < n_new else ZERO
                 cumulative += cur - new
                 if cumulative >= ZERO:
-                    breakeven = i + 1
+                    breakeven = (i + 1) * terms.period_months
                     break
 
         return RefinanceAnalysis(

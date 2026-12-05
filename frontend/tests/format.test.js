@@ -25,4 +25,12 @@ describe('formatters (display only)', () => {
       { year: 'Y2', interest: 10, principal: 6 },
     ]);
   });
+
+  it('groups quarterly installments into loan years', () => {
+    const rows = Array.from({ length: 8 }, (_, i) => ({ period: i + 1, interest_component: 10, principal_component: 5, prepayment: 0 }));
+    expect(groupByYear(rows, 3)).toEqual([
+      { year: 'Y1', interest: 40, principal: 20 },
+      { year: 'Y2', interest: 40, principal: 20 },
+    ]);
+  });
 });

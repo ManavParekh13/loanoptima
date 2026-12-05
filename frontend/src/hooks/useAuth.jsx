@@ -7,23 +7,29 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(Boolean(tokenStore.get()));
 
-  const logout = useCallback(() => {
+  // Local sign-out (expired session) only clears tokens; an explicit sign-out also ends the session server-side.
+  const forget = useCallback(() => {
     tokenStore.clear();
     setUser(null);
   }, []);
+  const logout = useCallback(() => {
+    const refresh = tokenStore.getRefresh();
+    if (refresh) api.logout(refresh).catch(() => {});
+    forget();
+  }, [forget]);
 
   useEffect(() => {
-    setUnauthorizedHandler(logout);
+    setUnauthorizedHandler(forget);
     if (!tokenStore.get()) return;
     api
       .me()
       .then(setUser)
-      .catch(() => logout())
+      .catch(() => forget())
       .finally(() => setChecking(false));
-  }, [logout]);
+  }, [forget]);
 
   const accept = useCallback((res) => {
-    tokenStore.set(res.access_token);
+    tokenStore.setPair(res);
     setUser(res.user);
     return res.user;
   }, []);

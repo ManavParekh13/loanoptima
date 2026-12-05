@@ -38,22 +38,46 @@ Every error uses the same shape and never includes a stack trace:
 ### Auth
 | | |
 |---|---|
-| `POST /auth/register` `{email, password}` | 201 → `{access_token, token_type, expires_in, user}` |
+| `POST /auth/register` `{email, password}` | 201 → `{access_token, token_type, expires_in, refresh_token, refresh_expires_in, user}` |
 | `POST /auth/login` `{email, password}` | 200 → same shape |
+| `POST /auth/refresh` `{refresh_token}` | 200 → a new pair; the presented refresh token is spent. Re-presenting a spent token → 401 `REFRESH_TOKEN_REUSED` and the whole session is revoked |
+| `POST /auth/logout` `{refresh_token}` | 204; ends that session: its refresh tokens and its access tokens stop working immediately |
 | `GET /auth/me` | current user |
+
+Sessions: access tokens are JWTs valid for 15 minutes (`JWT_EXPIRE_MINUTES`)
+and carry the session id (`sid`). Refresh tokens are random, single-use,
+valid for 14 days (`REFRESH_TOKEN_DAYS`) and stored only as SHA-256 hashes.
+Every authenticated request checks that its session has not been revoked.
 
 ### Loans (owner-only)
 | | |
 |---|---|
-| `POST /loans` | create (201). Body: `name, principal, annual_interest_rate, tenure_months, start_date` (required), plus optional `outstanding_principal` (defaults to principal), `remaining_months` (defaults to tenure), `emi`, `loan_type`, `prepayment_penalty_percent`, `property_value`, `emi_frequency` (`monthly`) |
+| `POST /loans` | create (201). Body: `name, principal, annual_interest_rate, tenure_months, start_date` (required), plus optional `outstanding_principal` (defaults to principal), `remaining_months` (defaults to tenure), `emi`, `loan_type`, `prepayment_penalty_percent`, `property_value`, and the structure fields below |
 | `GET /loans?limit=50&offset=0` | `{items, total, limit, offset}`; each item has a computed `summary` |
-| `GET /loans/{loan_id}` | loan + `summary {emi, remaining_interest, remaining_payment, months_to_completion, next_payment_date, completion_date}` |
+| `GET /loans/{loan_id}` | loan + `summary {emi, current_installment, installment_months, remaining_interest, remaining_payment, months_to_completion, next_payment_date, completion_date}` |
 | `PUT /loans/{loan_id}` | partial update; re-validated as a whole |
 | `DELETE /loans/{loan_id}` | 204; cascades to scenarios, calculations and predictions |
 | `POST /loans/{loan_id}/calculate` | deterministic baseline → `{calculation_id, scenario_id, cached, engine_version, metrics, next_payment_date}` |
 | `GET /loans/{loan_id}/amortization` | `{calculation_id, metrics, entries[]}`, the full month-by-month schedule |
 
-Installment fields: `period, payment_date, opening_balance, emi,
+Loan structure fields (all optional; defaults give a fixed-rate monthly level-EMI loan):
+
+| Field | Values | Notes |
+|---|---|---|
+| `emi_frequency` | `monthly` · `quarterly` · `half_yearly` · `yearly` | tenure and remaining tenure must be whole installments |
+| `rate_type` | `fixed` · `floating` | |
+| `rate_resets` | `[{effective_date, annual_interest_rate}]` | floating only; unique dates; resets on or before the next due date set today's rate |
+| `reset_policy` | `keep_emi` · `keep_tenure` | what a reset changes |
+| `repayment_type` | `amortizing` · `step_up` · `interest_only` | |
+| `step_up_percent` | 0–50 | `step_up` only: the installment rises this much every 12 months |
+| `interest_only_months` | ≥ 1, < tenure | `interest_only` only; counted from `start_date` |
+
+`summary.emi` is the installment once amortizing (for interest-only loans, the
+EMI after the interest-only phase); `summary.current_installment` is what the
+next installment actually is. Tenures, scenario periods and metrics are always
+in months, whatever the frequency.
+
+Installment fields: `period` (installment number), `payment_date, opening_balance, emi,
 interest_component, principal_component, prepayment, total_payment,
 closing_balance, cumulative_interest, cumulative_principal`.
 

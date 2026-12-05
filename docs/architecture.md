@@ -87,15 +87,24 @@ artifacts. It returns a score and drivers but never the final decision. See
 
 ## Performance
 
-Strategy: load once, compute in memory, persist once. No Redis or Celery,
-because profiling shows the engine takes about 1–3 ms per schedule. Measured
+Strategy: load once, compute in memory, persist once. No cache or task queue,
+because profiling shows the engine takes about 1–3 ms per schedule. Redis
+holds only the rate-limit counters. Measured
 numbers are in the README and in `docs/benchmarks/`.
 
 ## Deliberate limitations
 
-* Rate limiting is in-process (per worker). Use Redis if you scale horizontally.
-* Only monthly EMI frequency and fixed-rate amortizing loans are supported.
-  Floating-rate resets can be modelled as `rate_change` scenarios.
-* JWTs are stateless access tokens (no refresh or revocation list).
+* Rate limiting uses fixed one-minute windows per client IP. With `REDIS_URL`
+  set (as in Docker Compose) the counters are shared by every worker and
+  replica. If Redis is unreachable the API keeps serving and counts in
+  process, logging a warning.
+* Refresh tokens live in `localStorage`. The strict CSP blocks the usual
+  injection routes. An httpOnly cookie would need CSRF protection and a
+  same-site deployment; that is the next step if the threat model needs it.
+* Two tabs refreshing at the same instant can look like token re-use and end
+  the session. The client shares one refresh per tab and picks up a pair
+  another tab already rotated, which makes this rare.
+* Step-up and interest-only cannot be combined on one loan. Tenure reduction
+  scenarios apply to level-EMI loans only (prepay or raise the EMI instead).
 * The ML model is trained on synthetic data and must be retrained on real
   outcomes before its score means anything beyond the engine's rule.

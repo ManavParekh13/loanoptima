@@ -11,7 +11,7 @@ from app.core.errors import UnauthorizedError
 from app.core.security import decode_access_token
 from app.db.database import get_db
 from app.db.models import Loan, User
-from app.services import loan_service
+from app.services import auth_service, loan_service
 
 bearer = HTTPBearer(auto_error=False, description="JWT access token from /auth/login")
 
@@ -25,11 +25,12 @@ def get_current_user(
 ) -> User:
     if creds is None or creds.scheme.lower() != "bearer":
         raise UnauthorizedError("Missing bearer token", code="AUTH_REQUIRED")
-    user_id = decode_access_token(creds.credentials)
-    if user_id is None:
+    claims = decode_access_token(creds.credentials)
+    if claims is None:
         raise UnauthorizedError("Invalid or expired token", code="INVALID_TOKEN")
+    user_id, session_id = claims
     user = db.get(User, user_id)
-    if user is None:
+    if user is None or not auth_service.session_active(db, session_id):
         raise UnauthorizedError("Invalid or expired token", code="INVALID_TOKEN")
     request.state.user_id = str(user.id)
     return user

@@ -120,17 +120,28 @@ def _whole(amount: Decimal) -> Decimal:
 
 
 def _min_feasible_tenure(terms: LoanTerms, emi_ceiling: Decimal) -> int | None:
-    """Smallest tenure whose EMI fits under ``emi_ceiling`` (EMI falls as tenure grows)."""
-    lo, hi = 1, terms.months - 1
-    if hi < 1 or calculate_emi(terms.principal, terms.annual_rate, hi) > emi_ceiling:
+    """Smallest tenure (months) whose installment fits under ``emi_ceiling``.
+
+    Searched in whole installments, since the installment falls as tenure grows.
+    Only level-EMI loans: interest-only and step-up loans have no single EMI to cap.
+    """
+    if not terms.is_amortizing:
+        return None
+    pm = terms.period_months
+
+    def emi_for(n: int) -> Decimal:
+        return calculate_emi(terms.principal, terms.annual_rate, n * pm, pm)
+
+    lo, hi = 1, terms.months // pm - 1
+    if hi < 1 or emi_for(hi) > emi_ceiling:
         return None
     while lo < hi:
         mid = (lo + hi) // 2
-        if calculate_emi(terms.principal, terms.annual_rate, mid) <= emi_ceiling:
+        if emi_for(mid) <= emi_ceiling:
             hi = mid
         else:
             lo = mid + 1
-    return lo
+    return lo * pm
 
 
 def generate_candidates(terms: LoanTerms, c: OptimizationConstraints) -> list[Candidate]:
@@ -151,7 +162,7 @@ def generate_candidates(terms: LoanTerms, c: OptimizationConstraints) -> list[Ca
                 )
         for pct in EMI_STEP_UPS:
             out.append(Candidate(f"EMI +{pct}%", ScenarioType.EMI_INCREASE, {"percent": str(pct)}))
-        target = _min_feasible_tenure(terms, emi + c.monthly_budget)
+        target = _min_feasible_tenure(terms, emi + c.monthly_budget * terms.period_months)
         if target is not None and target < terms.months:
             out.append(
                 Candidate(

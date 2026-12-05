@@ -23,7 +23,7 @@ from app.engine.money import to_money
 from app.engine.scenario import ScenarioComparison, ScenarioMetrics, ScenarioResult, ScenarioType, run_scenario
 from app.services.loan_service import loan_terms
 
-ENGINE_VERSION = "1.0.0"
+ENGINE_VERSION = "1.1.0"  # 1.1: installment frequency, floating rate, step-up, interest-only
 
 
 def input_hash(terms: LoanTerms, scenario_type: str, params: Mapping[str, Any]) -> str:
@@ -34,6 +34,11 @@ def input_hash(terms: LoanTerms, scenario_type: str, params: Mapping[str, Any]) 
         "months": terms.months,
         "first_payment_date": terms.first_payment_date.isoformat() if terms.first_payment_date else None,
         "emi": str(terms.emi) if terms.emi is not None else None,
+        "period_months": terms.period_months,
+        "rate_resets": [[c.period, str(c.annual_rate), c.mode] for c in terms.rate_resets],
+        "interest_only_months": terms.interest_only_months,
+        "step_up_percent": str(terms.step_up_percent),
+        "step_up_offset_months": terms.step_up_offset_months,
         "type": scenario_type,
         "params": {k: str(v) for k, v in sorted(params.items())},
     }
