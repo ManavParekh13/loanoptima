@@ -7,7 +7,7 @@ produce identical outputs (`tests/unit/test_properties.py::test_determinism`).
 | Module | Responsibility |
 |---|---|
 | `money.py` | `Decimal` context (34 significant digits), conversions, the single rounding rule |
-| `emi.py` | EMI formula and core input validation |
+| `emi.py` | EMI formulas (level, step-up), installment frequency, core input validation |
 | `amortization.py` | `LoanTerms`, `RateChange`, `EmiChange`, and the one schedule loop |
 | `prepayment.py` | Monthly / annual / one-time / composite prepayment plans |
 | `restructuring.py` | EMI step-up, tenure reduction, rate reset helpers |
@@ -29,17 +29,43 @@ produce identical outputs (`tests/unit/test_properties.py::test_determinism`).
 ## Formulas
 
 ```
-r   = annual_interest_rate / 12 / 100
+m   = months per installment (1 monthly, 3 quarterly, 6 half-yearly, 12 yearly)
+r   = annual_interest_rate / 100 · m / 12         (rate per installment)
+n   = tenure_months / m                           (number of installments)
 EMI = P · r · (1 + r)^n / ((1 + r)^n − 1)        (r > 0)
 EMI = P / n                                       (r = 0)
 ```
+
+Step-up loans raise the installment by `g = 1 + s/100` every 12 months. The
+first installment `E` solves
+
+```
+P = E · Σ_{k=1..n} g^(y_k) · v^k,   v = 1/(1 + r),   y_k = ⌊(offset + (k−1)·m) / 12⌋
+```
+
+where `offset` is how far a loan in progress already is into its current
+step-up year. The engine refuses a step-up so steep that the early installments
+would not cover interest (`NEGATIVE_AMORTIZATION` on `step_up_percent`).
+
+Reference values covered by tests:
+
+* ₹10,00,000 at 12% over 60 months, quarterly → **₹67,215.71** per quarter.
+* ₹50,00,000 at 9% over 240 months with a 2% yearly step-up → **₹39,197.68**,
+  rising to ₹57,103.62 in year 20.
 
 Reference: ₹50,00,000 at 8.5% over 240 months → EMI **₹43,391.16**, total
 interest **₹54,13,878.80** (covered by tests).
 
 ## The schedule loop
 
-For each period, starting from the opening balance `B`:
+The loop runs once per installment. Each installment covers `m` months.
+Everything outside the engine stays in months, so a lever in month `t`
+applies to the installment that covers `t`:
+
+* a prepayment in month 5 of a quarterly loan is paid with installment 2;
+* a monthly prepayment of X becomes 3X per quarterly installment.
+
+For each installment, starting from the opening balance `B`:
 
 ```
 interest   = B · r
@@ -57,6 +83,19 @@ total_payment = interest + principal + prepayment
 * Rate resets apply from a given period. `keep_emi` holds the EMI so the tenure
   moves. `keep_tenure` recomputes the EMI over the planned remaining months.
 * EMI step-ups multiply the EMI from a given period.
+* Contractual features sit on `LoanTerms`, and scenario levers layer on top of
+  them:
+  * Floating-rate resets (`rate_resets`, each `keep_emi` or `keep_tenure`).
+    A scenario rate change in the same month wins.
+  * An interest-only phase (`interest_only_months`). Those installments pay
+    interest only. At its end the EMI is set to repay the balance left over the
+    remaining tenure, so a prepayment during the phase lowers it.
+  * An annual step-up (`step_up_percent`, `step_up_offset_months`).
+* Metrics stay monthly:
+  * `months_to_completion` = installments × `m`;
+  * `monthly_cash_requirement` = largest installment / `m` + recurring monthly
+    prepayments;
+  * the refinancing breakeven is reported in months.
 * The loop refuses to run past 1,200 periods (`SCHEDULE_DOES_NOT_CONVERGE`).
 * Payment dates use calendar-month arithmetic with day clamping
   (31 Jan → 28/29 Feb → 31 Mar).
@@ -65,7 +104,13 @@ total_payment = interest + principal + prepayment
 
 `LoanTerms` describes the state a schedule starts from. For an existing loan
 the service layer passes `outstanding_principal`, `remaining_months` and the
-next due date: `start_date + (tenure − remaining + 1)` months. If a contractual
+next due date: `start_date + (tenure − remaining + m)` months. The service layer
+also positions contractual features relative to today:
+
+* the interest-only months still left;
+* the months already elapsed in the current step-up year;
+* dated floating-rate resets mapped to the month of the first installment due
+  on or after each reset date. If a contractual
 EMI is stored it is used as is; otherwise the engine computes one.
 
 ## Scenarios (immutable branching)

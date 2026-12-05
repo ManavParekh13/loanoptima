@@ -36,21 +36,35 @@ def verify_password(password: str, encoded: str) -> bool:
     return hmac.compare_digest(candidate, expected)
 
 
-def create_access_token(user_id: uuid.UUID) -> tuple[str, int]:
+def create_access_token(user_id: uuid.UUID, session_id: uuid.UUID) -> tuple[str, int]:
+    """Short-lived JWT. ``sid`` names the refresh-token family (login session) it belongs to."""
     settings = get_settings()
     now = datetime.now(UTC)
     expires = timedelta(minutes=settings.jwt_expire_minutes)
-    payload = {"sub": str(user_id), "iat": now, "exp": now + expires, "type": "access"}
+    payload = {"sub": str(user_id), "sid": str(session_id), "iat": now, "exp": now + expires, "type": "access"}
     token = jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
     return token, int(expires.total_seconds())
 
 
-def decode_access_token(token: str) -> uuid.UUID | None:
+def decode_access_token(token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
+    """Return (user_id, session_id) for a valid access token, else None."""
     settings = get_settings()
     try:
-        payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        payload = jwt.decode(
+            token, settings.jwt_secret, algorithms=[settings.jwt_algorithm], options={"require": ["exp", "sub", "sid"]}
+        )
         if payload.get("type") != "access":
             return None
-        return uuid.UUID(payload["sub"])
+        return uuid.UUID(payload["sub"]), uuid.UUID(payload["sid"])
     except (jwt.PyJWTError, KeyError, ValueError):
         return None
+
+
+def new_refresh_token() -> tuple[str, str]:
+    """Opaque random refresh token and the SHA-256 digest that is stored instead of it."""
+    raw = secrets.token_urlsafe(48)
+    return raw, hash_refresh_token(raw)
+
+
+def hash_refresh_token(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()

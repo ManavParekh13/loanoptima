@@ -44,6 +44,10 @@ SCENARIO_TYPES = (
     "refinancing",
 )
 LOAN_TYPES = ("fixed_rate", "home", "personal", "vehicle", "education", "other")
+EMI_FREQUENCIES = ("monthly", "quarterly", "half_yearly", "yearly")
+RATE_TYPES = ("fixed", "floating")
+RESET_POLICIES = ("keep_emi", "keep_tenure")
+REPAYMENT_TYPES = ("amortizing", "step_up", "interest_only")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -81,7 +85,14 @@ class Loan(TimestampMixin, Base):
             "prepayment_penalty_percent >= 0 AND prepayment_penalty_percent <= 100",
             name="ck_loans_penalty_range",
         ),
-        CheckConstraint("emi_frequency IN ('monthly')", name="ck_loans_emi_frequency"),
+        CheckConstraint(_in("emi_frequency", EMI_FREQUENCIES), name="ck_loans_emi_frequency"),
+        CheckConstraint(_in("rate_type", RATE_TYPES), name="ck_loans_rate_type"),
+        CheckConstraint(_in("reset_policy", RESET_POLICIES), name="ck_loans_reset_policy"),
+        CheckConstraint(_in("repayment_type", REPAYMENT_TYPES), name="ck_loans_repayment_type"),
+        CheckConstraint("step_up_percent >= 0 AND step_up_percent <= 50", name="ck_loans_step_up_range"),
+        CheckConstraint(
+            "interest_only_months >= 0 AND interest_only_months < tenure_months", name="ck_loans_interest_only_range"
+        ),
         CheckConstraint(_in("loan_type", LOAN_TYPES), name="ck_loans_loan_type"),
     )
 
@@ -101,6 +112,15 @@ class Loan(TimestampMixin, Base):
     loan_type: Mapped[str] = mapped_column(String(32), nullable=False, default="fixed_rate")
     prepayment_penalty_percent: Mapped[Decimal] = mapped_column(Rate, nullable=False, default=Decimal(0))
     property_value: Mapped[Decimal | None] = mapped_column(Money, nullable=True)  # for loan-to-value
+    # Floating rate: dated resets [{"effective_date": "YYYY-MM-DD", "annual_interest_rate": "9.25"}].
+    rate_type: Mapped[str] = mapped_column(String(16), nullable=False, default="fixed", server_default="fixed")
+    rate_resets: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    reset_policy: Mapped[str] = mapped_column(String(16), nullable=False, default="keep_emi", server_default="keep_emi")
+    repayment_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="amortizing", server_default="amortizing"
+    )
+    step_up_percent: Mapped[Decimal] = mapped_column(Rate, nullable=False, default=Decimal(0), server_default="0")
+    interest_only_months: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
     user: Mapped[User] = relationship(back_populates="loans")
     scenarios: Mapped[list[Scenario]] = relationship(
@@ -218,4 +238,27 @@ class RefinancingPrediction(Base):
     deterministic_worthwhile: Mapped[bool] = mapped_column(Boolean, nullable=False)
     confidence: Mapped[str] = mapped_column(String(16), nullable=False)
     model_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class RefreshToken(Base):
+    """One row per issued refresh token; only its SHA-256 is stored.
+
+    Tokens rotate on every use. All tokens from one login share ``family_id``
+    (the session): logging out, or presenting an already-used token (a sign
+    of theft), revokes the whole family, and access tokens carry the family
+    as ``sid`` so they stop working at once too.
+    """
+
+    __tablename__ = "refresh_tokens"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    family_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True, nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

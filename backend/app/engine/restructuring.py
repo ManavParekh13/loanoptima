@@ -25,6 +25,12 @@ def emi_increase(percent: object, effective_period: int = 1) -> EmiChange:
 
 
 def emi_for_target_tenure(terms: LoanTerms, target_months: int) -> Decimal:
+    if not terms.is_amortizing:
+        raise EngineValidationError(
+            "INVALID_SCENARIO_PARAMETER",
+            "Tenure reduction applies to level-EMI loans; use a prepayment or EMI increase instead",
+            "target_months",
+        )
     if target_months < 1:
         raise EngineValidationError(
             "INVALID_SCENARIO_PARAMETER", "Target tenure must be at least one month", "target_months"
@@ -35,7 +41,7 @@ def emi_for_target_tenure(terms: LoanTerms, target_months: int) -> Decimal:
             f"Target tenure must be shorter than the remaining {terms.months} months",
             "target_months",
         )
-    return calculate_emi(terms.principal, terms.annual_rate, target_months)
+    return calculate_emi(terms.principal, terms.annual_rate, target_months, terms.period_months)
 
 
 def rate_reset(new_rate: object, effective_period: int = 1, mode: RateChangeMode = "keep_emi") -> RateChange:

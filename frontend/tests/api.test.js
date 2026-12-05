@@ -50,4 +50,40 @@ describe('api client', () => {
     mockFetch(204, null);
     expect(await api.deleteLoan('x')).toBeNull();
   });
+
+  it('refreshes once on 401, retries, and stores the rotated pair', async () => {
+    tokenStore.setPair({ access_token: 'old-access', refresh_token: 'refresh-1' });
+    const reply = (status, body) => ({ ok: status < 300, status, headers: { get: () => null }, json: async () => body });
+    const f = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(reply(401, { error: { code: 'INVALID_TOKEN', message: 'expired' } }))
+      .mockResolvedValueOnce(reply(200, { access_token: 'new-access', refresh_token: 'refresh-2' }))
+      .mockResolvedValueOnce(reply(200, { items: [], total: 0 }));
+    expect(await api.listLoans()).toEqual({ items: [], total: 0 });
+    expect(f.mock.calls[1][0]).toBe('/api/v1/auth/refresh');
+    expect(JSON.parse(f.mock.calls[1][1].body)).toEqual({ refresh_token: 'refresh-1' });
+    expect(f.mock.calls[2][1].headers.Authorization).toBe('Bearer new-access');
+    expect(tokenStore.getRefresh()).toBe('refresh-2');
+  });
+
+  it('concurrent 401s share a single refresh exchange', async () => {
+    tokenStore.setPair({ access_token: 'old', refresh_token: 'r1' });
+    const reply = (status, body) => ({ ok: status < 300, status, headers: { get: () => null }, json: async () => body });
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts) => {
+      if (url.endsWith('/auth/refresh')) return reply(200, { access_token: 'new', refresh_token: 'r2' });
+      return opts.headers.Authorization === 'Bearer new' ? reply(200, { ok: true }) : reply(401, { error: { code: 'INVALID_TOKEN', message: 'x' } });
+    });
+    await Promise.all([api.getLoan('a'), api.getLoan('b'), api.getLoan('c')]);
+    expect(f.mock.calls.filter(([url]) => url.endsWith('/auth/refresh'))).toHaveLength(1);
+  });
+
+  it('signs out when the refresh token is rejected', async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    tokenStore.setPair({ access_token: 'old', refresh_token: 'spent' });
+    const reply = (status) => ({ ok: false, status, headers: { get: () => null }, json: async () => ({ error: { code: 'INVALID_REFRESH_TOKEN', message: 'Session expired' } }) });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => reply(401));
+    await expect(api.listLoans()).rejects.toThrow();
+    expect(handler).toHaveBeenCalledOnce();
+  });
 });

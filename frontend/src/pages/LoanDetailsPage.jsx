@@ -4,7 +4,7 @@ import { InterestPrincipalChart, PrincipalTrajectoryChart } from '../charts/Loan
 import { ErrorBanner, Loading, LoanTabs, PageHeader, StatCard } from '../components/ui';
 import { useAsync } from '../hooks/useAsync';
 import { api } from '../services/api';
-import { LOAN_TYPES, formatDate, formatINR, formatINR0, formatMonths, formatPercent } from '../utils/format';
+import { LOAN_TYPES, formatDate, formatINR, formatINR0, formatMonths, formatPercent, perInstallment, structureLabel } from '../utils/format';
 
 const PAGE = 24;
 
@@ -65,7 +65,7 @@ export function AmortizationTable({ entries }) {
             ‹ Prev
           </button>
           <span className="small">
-            Year {page * 2 + 1}–{Math.min(page * 2 + 2, Math.ceil(entries.length / 12))} · page {page + 1} of {pages}
+            Installments {page * PAGE + 1}–{Math.min(page * PAGE + PAGE, entries.length)} · page {page + 1} of {pages}
           </span>
           <button type="button" className="btn btn--ghost btn--sm" disabled={page >= pages - 1} onClick={() => setPage((p) => p + 1)}>
             Next ›
@@ -127,7 +127,15 @@ export default function LoanDetailsPage() {
       <ErrorBanner error={delError} />
 
       <section className="stats" aria-label="Loan summary">
-        <StatCard label="EMI" value={formatINR(l.summary.emi)} hint={l.emi ? 'Contractual EMI' : 'Computed by the engine'} />
+        <StatCard
+          label={`EMI ${perInstallment(l.summary.installment_months)}`}
+          value={formatINR(l.summary.current_installment)}
+          hint={
+            l.summary.current_installment !== l.summary.emi
+              ? `Interest only now; ${formatINR0(l.summary.emi)} afterwards`
+              : `${structureLabel(l)} · ${l.emi ? 'contractual' : 'computed by the engine'}`
+          }
+        />
         <StatCard label="Outstanding principal" value={formatINR0(l.outstanding_principal)} hint={`of ${formatINR0(l.principal)} borrowed`} />
         <StatCard label="Remaining interest" value={formatINR0(l.summary.remaining_interest)} />
         <StatCard
@@ -142,8 +150,8 @@ export default function LoanDetailsPage() {
       {m && (
         <>
           <div className="grid grid--2 charts">
-            <PrincipalTrajectoryChart entries={entries} />
-            <InterestPrincipalChart entries={entries} />
+            <PrincipalTrajectoryChart entries={entries} installmentMonths={l.summary.installment_months} />
+            <InterestPrincipalChart entries={entries} installmentMonths={l.summary.installment_months} />
           </div>
           <p className="muted small">
             Total payable from today: <strong>{formatINR(m.total_payment)}</strong> ({formatINR(m.total_principal)} principal +{' '}

@@ -24,12 +24,16 @@ class Settings(BaseSettings):
     # No usable default: the app refuses to start in production without a real secret.
     jwt_secret: str = Field(default="dev-only-insecure-secret-change-me", min_length=16)
     jwt_algorithm: str = "HS256"
-    jwt_expire_minutes: int = 60
+    jwt_expire_minutes: int = 15  # access tokens are short-lived; sessions continue via refresh tokens
+    refresh_token_days: int = 14
     password_hash_iterations: int = 390_000
 
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173", "http://localhost:8080"]
     log_level: str = "INFO"
     rate_limit_per_minute: int = 120
+    auth_rate_limit_per_minute: int = 20
+    # Shared rate-limit counters across workers/replicas; in-process counters when unset.
+    redis_url: str | None = None
 
     model_dir: Path = REPO_ROOT / "ml" / "models"
 

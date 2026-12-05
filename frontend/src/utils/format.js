@@ -58,13 +58,30 @@ export const LOAN_TYPES = {
 };
 
 /** Group schedule rows by year of the loan for the yearly breakdown chart (sums of API values, display only). */
-export function groupByYear(entries) {
+/** Sum interest and principal per loan year. `installmentMonths` is 3 for quarterly installments, etc. */
+export function groupByYear(entries, installmentMonths = 1) {
   const out = [];
   for (const e of entries) {
-    const idx = Math.floor((e.period - 1) / 12);
+    const idx = Math.floor(((e.period - 1) * installmentMonths) / 12);
     if (!out[idx]) out[idx] = { year: `Y${idx + 1}`, interest: 0, principal: 0 };
     out[idx].interest += e.interest_component;
     out[idx].principal += e.principal_component + e.prepayment;
   }
   return out.map((r) => ({ ...r, interest: Math.round(r.interest), principal: Math.round(r.principal) }));
+}
+
+const PER = { 1: 'month', 3: 'quarter', 6: 'half-year', 12: 'year' };
+
+/** "per month", "per quarter", ... for an installment every `months` months. */
+export function perInstallment(months = 1) {
+  return `per ${PER[months] || `${months} months`}`;
+}
+
+/** One-line description of a loan's structure, e.g. "Floating · step-up 3%/yr · quarterly". */
+export function structureLabel(loan) {
+  const parts = [loan.rate_type === 'floating' ? 'Floating rate' : 'Fixed rate'];
+  if (loan.repayment_type === 'step_up') parts.push(`step-up ${Number(loan.step_up_percent)}%/yr`);
+  if (loan.repayment_type === 'interest_only') parts.push(`interest-only for ${loan.interest_only_months} months`);
+  if (loan.emi_frequency && loan.emi_frequency !== 'monthly') parts.push(loan.emi_frequency.replace('_', '-'));
+  return parts.join(' · ');
 }

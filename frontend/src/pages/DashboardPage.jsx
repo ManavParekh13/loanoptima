@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { EmptyState, ErrorBanner, Loading, PageHeader, StatCard } from '../components/ui';
 import { useAsync } from '../hooks/useAsync';
 import { api } from '../services/api';
-import { LOAN_TYPES, formatDate, formatINR0, formatMonths, formatPercent } from '../utils/format';
+import { LOAN_TYPES, formatDate, formatINR0, formatMonths, formatPercent, perInstallment } from '../utils/format';
 
 const MARKET_KEY = 'loanoptima.marketRate';
 const ALERT_GAP = 0.5; // percentage points: a display threshold for "worth checking", not a calculation
@@ -26,7 +26,8 @@ export default function DashboardPage() {
   const totals = loans.reduce(
     (acc, l) => ({
       outstanding: acc.outstanding + l.outstanding_principal,
-      emi: acc.emi + (l.summary?.emi || 0),
+      // Quarterly/yearly installments count as their monthly equivalent.
+      emi: acc.emi + (l.summary ? l.summary.current_installment / l.summary.installment_months : 0),
       interest: acc.interest + (l.summary?.remaining_interest || 0),
     }),
     { outstanding: 0, emi: 0, interest: 0 },
@@ -62,7 +63,7 @@ export default function DashboardPage() {
           <section className="stats" aria-label="Portfolio summary">
             <StatCard label="Active loans" value={loans.length} />
             <StatCard label="Outstanding principal" value={formatINR0(totals.outstanding)} />
-            <StatCard label="Monthly EMI" value={formatINR0(totals.emi)} />
+            <StatCard label="Monthly EMI" value={formatINR0(totals.emi)} hint="Non-monthly installments as a monthly equivalent" />
             <StatCard label="Remaining interest" value={formatINR0(totals.interest)} hint="If you follow current schedules" />
           </section>
 
@@ -130,8 +131,8 @@ export default function DashboardPage() {
                     <dd>{formatINR0(l.outstanding_principal)}</dd>
                   </div>
                   <div>
-                    <dt>EMI</dt>
-                    <dd>{formatINR0(l.summary?.emi)}</dd>
+                    <dt>EMI {l.summary && l.summary.installment_months > 1 ? perInstallment(l.summary.installment_months) : ''}</dt>
+                    <dd>{formatINR0(l.summary?.current_installment)}</dd>
                   </div>
                   <div>
                     <dt>Remaining interest</dt>

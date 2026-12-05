@@ -10,7 +10,8 @@ const LOAN = {
   id: 'l1', name: 'Home loan', loan_type: 'home', principal: 5000000, outstanding_principal: 5000000,
   annual_interest_rate: 8.5, tenure_months: 240, remaining_months: 240, emi: null, start_date: '2026-12-05',
   prepayment_penalty_percent: 1,
-  summary: { emi: 43391.16, remaining_interest: 5413878.8, remaining_payment: 10413878.8, months_to_completion: 240, next_payment_date: '2027-01-05', completion_date: '2046-12-05' },
+  emi_frequency: 'monthly', rate_type: 'fixed', rate_resets: [], reset_policy: 'keep_emi', repayment_type: 'amortizing', step_up_percent: 0, interest_only_months: 0,
+  summary: { emi: 43391.16, current_installment: 43391.16, installment_months: 1, remaining_interest: 5413878.8, remaining_payment: 10413878.8, months_to_completion: 240, next_payment_date: '2027-01-05', completion_date: '2046-12-05' },
 };
 
 const metrics = (interest, months, monthly = 43391.16) => ({

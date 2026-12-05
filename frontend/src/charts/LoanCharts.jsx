@@ -18,8 +18,9 @@ const PRINCIPAL = 'var(--series-principal)';
 const INTEREST = 'var(--series-interest)';
 
 /** Outstanding principal trajectory - one series, so the title names it and there is no legend box. */
-export function PrincipalTrajectoryChart({ entries }) {
-  const data = entries.map((e) => ({ period: e.period, date: e.payment_date, balance: e.closing_balance }));
+export function PrincipalTrajectoryChart({ entries, installmentMonths = 1 }) {
+  // x is the loan month, so yearly ticks line up whatever the installment frequency.
+  const data = entries.map((e) => ({ month: e.period * installmentMonths, installment: e.period, date: e.payment_date, balance: e.closing_balance }));
   return (
     <ChartCard title="Outstanding principal" subtitle="Remaining balance after each installment">
       <ResponsiveContainer width="100%" height={260}>
@@ -31,13 +32,17 @@ export function PrincipalTrajectoryChart({ entries }) {
             </linearGradient>
           </defs>
           <CartesianGrid {...GRID} />
-          <XAxis dataKey="period" {...AXIS} tick={TICK} tickFormatter={(p) => (p % 12 === 0 ? `Y${p / 12}` : '')} interval={0} minTickGap={8} />
+          <XAxis dataKey="month" {...AXIS} tick={TICK} tickFormatter={(m) => (m % 12 === 0 ? `Y${m / 12}` : '')} interval={0} minTickGap={8} />
           <YAxis {...AXIS} axisLine={false} tick={TICK} tickFormatter={formatCompactINR} width={64} />
           <Tooltip
             cursor={{ stroke: 'var(--viz-axis)', strokeWidth: 1 }}
             content={
               <TooltipBox
-                labelFormatter={(p, payload) => `Month ${p}${payload?.[0]?.payload?.date ? ` · ${formatDate(payload[0].payload.date)}` : ''}`}
+                labelFormatter={(m, payload) => {
+                  const row = payload?.[0]?.payload;
+                  const which = installmentMonths === 1 ? `Month ${m}` : `Installment ${row?.installment ?? ''} (month ${m})`;
+                  return `${which}${row?.date ? ` · ${formatDate(row.date)}` : ''}`;
+                }}
                 valueFormatter={formatINR0}
               />
             }
@@ -50,8 +55,8 @@ export function PrincipalTrajectoryChart({ entries }) {
 }
 
 /** Interest vs principal per loan year - stacked bars with a 2px surface gap between segments. */
-export function InterestPrincipalChart({ entries }) {
-  const data = groupByYear(entries);
+export function InterestPrincipalChart({ entries, installmentMonths = 1 }) {
+  const data = groupByYear(entries, installmentMonths);
   return (
     <ChartCard
       title="Interest vs principal by year"

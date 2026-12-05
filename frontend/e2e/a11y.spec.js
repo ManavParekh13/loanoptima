@@ -6,16 +6,16 @@ import { expect, test } from '@playwright/test';
 // Screenshots land in e2e/.screens for manual review (git-ignored).
 
 const PASSWORD = 'A11y-check-passw0rd!';
-let token;
+let session;
 let loanId;
 
 test.beforeAll(async ({ request }, info) => {
   const email = `a11y-${info.project.name}-${Date.now()}@example.com`;
   const reg = await request.post('/api/v1/auth/register', { data: { email, password: PASSWORD } });
   expect(reg.status(), await reg.text()).toBe(201);
-  token = (await reg.json()).access_token;
+  session = await reg.json();
   const loan = await request.post('/api/v1/loans', {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${session.access_token}` },
     data: { name: 'Home loan', loan_type: 'home', principal: 5000000, annual_interest_rate: 8.5, tenure_months: 240, start_date: '2026-01-05' },
   });
   expect(loan.status(), await loan.text()).toBe(201);
@@ -23,7 +23,13 @@ test.beforeAll(async ({ request }, info) => {
 });
 
 async function signedIn(page) {
-  await page.addInitScript((t) => localStorage.setItem('loanoptima.token', t), token);
+  await page.addInitScript(
+    ([a, r]) => {
+      localStorage.setItem('loanoptima.token', a);
+      localStorage.setItem('loanoptima.refresh', r);
+    },
+    [session.access_token, session.refresh_token],
+  );
 }
 
 async function audit(page, name, info) {
@@ -53,11 +59,50 @@ test('dashboard', async ({ page }, info) => {
   await audit(page, 'dashboard', info);
 });
 
-test('new loan form', async ({ page }, info) => {
+test('new loan form, with floating-rate and step-up fields open', async ({ page }, info) => {
   await signedIn(page);
   await page.goto('/loans/new');
+  await page.getByLabel('Repayment', { exact: true }).selectOption('step_up');
+  await page.getByLabel('Interest rate type', { exact: true }).selectOption('floating');
+  await page.getByRole('button', { name: '+ Add rate reset' }).click();
   await page.getByRole('button', { name: 'Create loan' }).click();
   await audit(page, 'loan-form', info);
+});
+
+test('quarterly floating step-up loan end to end', async ({ page }, info) => {
+  await signedIn(page);
+  await page.goto('/loans/new');
+  await page.getByLabel('Loan name', { exact: true }).fill('Quarterly floating');
+  await page.getByLabel('Principal (₹)', { exact: true }).fill('3000000');
+  await page.getByLabel('Annual interest rate (%)', { exact: true }).fill('9');
+  await page.getByLabel('Tenure (months)', { exact: true }).fill('180');
+  await page.getByLabel('Installment frequency', { exact: true }).selectOption('quarterly');
+  await page.getByLabel('Repayment', { exact: true }).selectOption('step_up');
+  await page.getByLabel('Yearly step-up (%)', { exact: true }).fill('2');
+  await page.getByLabel('Interest rate type', { exact: true }).selectOption('floating');
+  await page.getByRole('button', { name: '+ Add rate reset' }).click();
+  await page.getByLabel('Effective from', { exact: true }).fill('2029-04-01');
+  await page.getByLabel('New rate (%)', { exact: true }).fill('9.75');
+  await page.getByRole('button', { name: 'Create loan' }).click();
+  await expect(page.getByText('EMI per quarter')).toBeVisible();
+  await expect(page.getByText(/Floating rate · step-up 2%\/yr · quarterly/)).toBeVisible();
+  await audit(page, 'loan-structured', info);
+});
+
+test('sign out ends the session on the server', async ({ page, request }) => {
+  await page.goto('/login');
+  const email = `signout-${Date.now()}@example.com`;
+  const reg = await (await request.post('/api/v1/auth/register', { data: { email, password: PASSWORD } })).json();
+  await page.evaluate(([a, r]) => {
+    localStorage.setItem('loanoptima.token', a);
+    localStorage.setItem('loanoptima.refresh', r);
+  }, [reg.access_token, reg.refresh_token]);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible();
+  await expect
+    .poll(async () => (await request.get('/api/v1/auth/me', { headers: { Authorization: `Bearer ${reg.access_token}` } })).status())
+    .toBe(401);
 });
 
 test('loan details with charts and schedule', async ({ page }, info) => {

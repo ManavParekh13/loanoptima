@@ -74,20 +74,69 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 
 
-class RateLimitMiddleware(BaseHTTPMiddleware):
-    """Fixed-window limiter per client IP (and a tighter one for auth endpoints).
+class MemoryCounter:
+    """Fixed-window counters in this process. Fine for one worker; each worker counts separately."""
 
-    In-process only: with several workers each enforces its own window. A shared
-    store (Redis) is deferred until profiling/production needs justify it.
+    def __init__(self) -> None:
+        self._hits: dict[str, int] = defaultdict(int)
+        self._lock = threading.Lock()
+        self._window = 0
+
+    async def hit(self, key: str, window: int, ttl: int) -> int:
+        with self._lock:
+            if window != self._window:
+                self._hits = defaultdict(int)
+                self._window = window
+            self._hits[key] += 1
+            return self._hits[key]
+
+
+class RedisCounter:
+    """Fixed-window counters in Redis, shared by every worker and replica.
+
+    One INCR + EXPIRE round trip per request. If Redis is unreachable the
+    limiter falls back to in-process counting rather than failing requests,
+    and logs once per minute so the outage is visible.
     """
 
-    def __init__(self, app, per_minute: int, auth_per_minute: int = 20) -> None:
+    def __init__(self, client, fallback: MemoryCounter | None = None) -> None:
+        self.client = client
+        self.fallback = fallback or MemoryCounter()
+        self._last_warning = 0.0
+
+    @classmethod
+    def from_url(cls, url: str) -> RedisCounter:
+        import redis.asyncio as redis
+
+        return cls(redis.from_url(url, socket_timeout=0.25, socket_connect_timeout=0.25))
+
+    async def hit(self, key: str, window: int, ttl: int) -> int:
+        try:
+            async with self.client.pipeline(transaction=False) as pipe:
+                pipe.incr(key)
+                pipe.expire(key, ttl)
+                count, _ = await pipe.execute()
+            return int(count)
+        except Exception as exc:  # noqa: BLE001 - any Redis failure degrades to local counting
+            now = time.monotonic()
+            if now - self._last_warning > 60:
+                self._last_warning = now
+                log.warning("rate limiter: Redis unavailable, using in-process counters", extra={"error": str(exc)})
+            return await self.fallback.hit(key, window, ttl)
+
+
+class RateLimitMiddleware(BaseHTTPMiddleware):
+    """Fixed-window limiter per client IP, with a tighter budget for auth endpoints.
+
+    Counters live in Redis when REDIS_URL is set (shared across workers and
+    replicas), otherwise in process.
+    """
+
+    def __init__(self, app, per_minute: int, auth_per_minute: int = 20, counter=None) -> None:
         super().__init__(app)
         self.per_minute = per_minute
         self.auth_per_minute = auth_per_minute
-        self._hits: dict[tuple[str, str, int], int] = defaultdict(int)
-        self._lock = threading.Lock()
-        self._last_sweep = 0
+        self.counter = counter or MemoryCounter()
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         path = request.url.path
@@ -96,16 +145,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         is_auth = path.startswith("/api/v1/auth/") and request.method == "POST"
         bucket, limit = ("auth", self.auth_per_minute) if is_auth else ("api", self.per_minute)
         client = request.client.host if request.client else "unknown"
-        window = int(time.time() // 60)
-        with self._lock:
-            if window != self._last_sweep:
-                self._hits = defaultdict(int, {k: v for k, v in self._hits.items() if k[2] == window})
-                self._last_sweep = window
-            key = (client, bucket, window)
-            self._hits[key] += 1
-            count = self._hits[key]
+        now = time.time()
+        window = int(now // 60)
+        count = await self.counter.hit(f"loanoptima:rl:{bucket}:{client}:{window}", window, 70)
         if count > limit:
-            retry = 60 - int(time.time() % 60)
+            retry = 60 - int(now % 60)
             rid = getattr(request.state, "request_id", None)
             return JSONResponse(
                 status_code=429,

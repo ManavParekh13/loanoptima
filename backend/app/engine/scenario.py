@@ -270,7 +270,8 @@ def simulate(terms: LoanTerms, levers: Levers) -> tuple[Schedule, ScenarioMetric
             prepayment_penalties=penalties,
             total_cash_outflow=schedule.total_payment + upfront + penalties,
             months_to_completion=schedule.months,
-            monthly_cash_requirement=schedule.max_emi + recurring,
+            # Per-month view: a quarterly installment counts as a third of it each month.
+            monthly_cash_requirement=schedule.max_emi / schedule.period_months + recurring,
             largest_lump_sum=lump,
             completion_date=last.payment_date,
         )

@@ -13,9 +13,14 @@ React · Python · FastAPI · PostgreSQL · scikit-learn · Docker
 
 ## What it does
 
-* **Loans.** Create and manage loans: principal, rate, tenure, start date, EMI
-  frequency, plus the current state of a loan already in progress
-  (outstanding principal, remaining months, contractual EMI, prepayment penalty).
+* **Loans.** Create and manage loans:
+  * principal, rate, tenure and start date;
+  * monthly, quarterly, half-yearly or yearly installments;
+  * fixed or floating rate, with dated resets that keep the EMI or keep the
+    tenure;
+  * level-EMI, step-up or interest-only repayment;
+  * the current state of a loan already in progress (outstanding principal,
+    remaining months, contractual EMI, prepayment penalty).
 * **Exact EMI and amortization.** A full month-by-month schedule with dates,
   interest/principal split, prepayments, and cumulative totals.
 * **Scenarios A–H.** Each one branches independently from the unchanged loan:
@@ -79,7 +84,7 @@ npm run dev                                          # http://localhost:5173 (pr
 ## Tests
 
 ```bash
-cd backend && python -m pytest                       # 137 tests: unit, property-based, integration, security, ML, latency
+cd backend && python -m pytest                       # 180 tests: unit, property-based, integration, security, ML, latency
 TEST_DATABASE_URL=postgresql+psycopg://... python -m pytest     # same suite against PostgreSQL (CI does this)
 cd frontend && npm test                              # Vitest + Testing Library (all pages)
 cd frontend && E2E_BASE_URL=http://localhost:8080 npm run e2e   # axe WCAG 2.1 AA audit, light + dark, screenshots in e2e/.screens
@@ -98,8 +103,10 @@ What is covered:
 * **API.** The full user flow from section 15 of the spec, every validation
   error path (400/401/403/404/409/429/500 with the standard error body),
   cross-user isolation on every endpoint, caching and cache invalidation.
-* **Security.** Hashing, JWT expiry and forgery, security headers, CORS,
-  rate limiting, and that logs never contain passwords, tokens or emails.
+* **Security.** Hashing, JWT expiry and forgery, refresh-token rotation, re-use
+  detection and logout revocation, security headers, CORS, rate limiting
+  (including Redis-shared counters and the fallback when Redis is down), and
+  that logs never contain passwords, tokens or emails.
 * **ML.** Features, invalid input, artifact loading and versioning, metrics
   recorded, probability bounds, determinism, explanations.
 
@@ -169,7 +176,8 @@ scripts/   benchmark · seed_database · smoke_test · backup/restore · clean_r
 4. ML assists, it doesn't decide. Synthetic training data is labelled as such everywhere.
 5. Financial invariants are tested, rather than chasing line coverage.
 6. Performance is measured before any latency claim is made.
-7. Security by default: per-user ownership on every endpoint, no secrets in the repo.
+7. Security by default: per-user ownership on every endpoint, no secrets in the repo,
+   15-minute access tokens with rotating, revocable refresh tokens.
 8. Clean-room reproducible: `make clean-room` wipes everything and rebuilds with `docker compose up --build`.
 
 ## License
