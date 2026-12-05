@@ -94,7 +94,7 @@ export function ScenarioComparisonChart({ rows, measure, highlight }) {
         <BarChart data={data} layout="vertical" margin={{ top: 4, right: 72, left: 8, bottom: 0 }} barCategoryGap={8}>
           <CartesianGrid {...GRID} horizontal={false} vertical />
           <XAxis type="number" {...AXIS} tick={TICK} tickFormatter={fmt} />
-          <YAxis type="category" dataKey="name" {...AXIS} axisLine={false} tick={TICK} width={170} />
+          <YAxis type="category" dataKey="name" {...AXIS} axisLine={false} tick={TICK} width={220} />
           <Tooltip cursor={{ fill: 'var(--viz-hover)' }} content={<TooltipBox valueFormatter={isMonths ? formatMonths : formatINR0} />} />
           <Bar dataKey="value" name={isMonths ? 'Months' : 'Total interest'} radius={[0, 4, 4, 0]} isAnimationActive={false} maxBarSize={24}>
             {data.map((d) => (

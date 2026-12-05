@@ -60,3 +60,12 @@ def test_invalid_inputs_rejected(principal, rate, months, field):
         calculate_emi(principal, rate, months)
     assert exc.value.code == "INVALID_LOAN_PARAMETER"
     assert exc.value.field == field
+
+
+def test_format_inr_uses_indian_grouping():
+    from app.utils.inr import format_inr
+
+    assert format_inr(Decimal("894366.98")) == "₹8,94,367"
+    assert format_inr(Decimal("12345678")) == "₹1,23,45,678"
+    assert format_inr(999) == "₹999"
+    assert format_inr(Decimal("-25000")) == "-₹25,000"

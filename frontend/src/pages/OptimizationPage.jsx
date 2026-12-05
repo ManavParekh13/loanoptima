@@ -96,12 +96,14 @@ export default function OptimizationPage() {
           )}
           <fieldset className="segmented">
             <legend>Priority</legend>
-            {Object.entries(PREFS).map(([k, v]) => (
-              <label key={k} className={form.liquidity_preference === k ? 'is-active' : ''}>
-                <input type="radio" name="pref" value={k} checked={form.liquidity_preference === k} onChange={set('liquidity_preference')} />
-                {v}
-              </label>
-            ))}
+            <div className="segmented__options">
+              {Object.entries(PREFS).map(([k, v]) => (
+                <label key={k} className={form.liquidity_preference === k ? 'is-active' : ''}>
+                  <input type="radio" name="pref" value={k} checked={form.liquidity_preference === k} onChange={set('liquidity_preference')} />
+                  {v}
+                </label>
+              ))}
+            </div>
           </fieldset>
           <ErrorBanner error={error} />
           <button className="btn btn--primary btn--block" type="submit" disabled={busy}>
@@ -199,7 +201,7 @@ export default function OptimizationPage() {
                 </section>
               )}
 
-              <div className="grid grid--2 charts">
+              <div className="stack charts">
                 <ScenarioComparisonChart rows={chartRows} measure="interest" highlight={rec.name} />
                 <ScenarioComparisonChart rows={chartRows} measure="months" highlight={rec.name} />
               </div>

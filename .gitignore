@@ -34,3 +34,6 @@ Thumbs.db
 .idea/
 .vscode/
 backups/
+frontend/e2e/.results/
+frontend/e2e/.screens/
+frontend/playwright-report/

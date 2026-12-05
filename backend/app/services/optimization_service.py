@@ -3,12 +3,12 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from app.db.models import Loan, Scenario
-from app.engine.money import to_money
 from app.engine.optimizer import OptimizationConstraints, RankedCandidate, optimize
 from app.engine.scenario import ScenarioType
 from app.schemas.optimization import OptimizeRequest, OptimizeResponse, RankedStrategyOut
 from app.services import calculation_service as calc_svc
 from app.services.loan_service import loan_terms
+from app.utils.inr import format_inr
 
 
 def _out(e: RankedCandidate) -> RankedStrategyOut:
@@ -32,11 +32,11 @@ def _rationale(best: RankedCandidate, preference: str) -> str:
             "Add a monthly budget, lump sum or market rate to explore alternatives."
         )
     c = best.comparison
-    parts = [f"Saves ₹{to_money(c.net_savings):,} net"]
+    parts = [f"Saves {format_inr(c.net_savings)} net"]
     if c.tenure_reduction > 0:
         parts.append(f"closes {c.tenure_reduction} months earlier")
     if c.extra_monthly_cash > 0:
-        parts.append(f"needs ₹{to_money(c.extra_monthly_cash):,} extra per month")
+        parts.append(f"needs {format_inr(c.extra_monthly_cash)} extra per month")
     return (
         f"{best.candidate.name}: "
         + ", ".join(parts)

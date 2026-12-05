@@ -168,7 +168,7 @@ export default function RefinancingPage() {
                               {d.direction === 'increases' ? '▲' : '▼'}
                             </span>
                             {d.label}
-                            <span className="muted small"> ({d.impact > 0 ? '+' : ''}{d.impact.toFixed(2)})</span>
+                            {Math.abs(d.impact) >= 0.005 && <span className="muted small"> ({d.impact > 0 ? '+' : ''}{d.impact.toFixed(2)})</span>}
                           </li>
                         ))}
                       </ul>
