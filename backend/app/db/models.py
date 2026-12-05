@@ -238,7 +238,39 @@ class RefinancingPrediction(Base):
     deterministic_worthwhile: Mapped[bool] = mapped_column(Boolean, nullable=False)
     confidence: Mapped[str] = mapped_column(String(16), nullable=False)
     model_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Model inputs at analysis time, so a later real outcome can become a training example.
+    features_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    outcome: Mapped[RefinancingOutcome | None] = relationship(
+        back_populates="prediction", cascade="all, delete-orphan", passive_deletes=True, uselist=False
+    )
+
+
+class RefinancingOutcome(TimestampMixin, Base):
+    """What actually happened after a refinancing analysis, as reported by the borrower.
+
+    Only refinanced loans with a realized net saving produce a training label
+    (the counterfactual for loans that were not refinanced is unknown).
+    """
+
+    __tablename__ = "refinancing_outcomes"
+    __table_args__ = (
+        CheckConstraint(
+            "refinanced OR realized_net_savings IS NULL", name="ck_refi_outcome_savings_only_if_refinanced"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    prediction_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("refinancing_predictions.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    refinanced: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    refinanced_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    realized_net_savings: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+    prediction: Mapped[RefinancingPrediction] = relationship(back_populates="outcome")
 
 
 class RefreshToken(Base):

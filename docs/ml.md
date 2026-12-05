@@ -34,7 +34,7 @@ or negative values (`app/ml/features.py`).
 
 ## Synthetic dataset and label
 
-`app/ml/train.py::generate_synthetic` samples, with a fixed seed:
+`app/ml/datasets.py::generate_synthetic` samples, with a fixed seed:
 
 | Variable | Range |
 |---|---|
@@ -117,6 +117,54 @@ make train          # runs ml/training/train_refinance.sh in the Linux test imag
 
 The image is used so the pickled artifacts match the runtime's scikit-learn
 version. Training is seeded and reproducible.
+
+### Retraining on real outcomes
+
+Real data has to come from users. Nothing in the repository fabricates it.
+The path from a user's report to a served model works like this:
+
+1. **Capture.** Every refinancing analysis stores its model inputs
+   (`refinancing_predictions.features_json`).
+2. **Report.** Months later the borrower records what happened:
+   - API: `PUT /api/v1/refinancing-analyses/{id}/outcome` with
+     `{refinanced, realized_net_savings, refinanced_on, notes}`;
+   - UI: the "Past analyses" section of the Refinancing page.
+3. **Label.**
+   - A refinanced loan with a realized saving gets
+     `label_rule(realized_net_savings, outstanding)`. That is the same
+     definition as the synthetic label, now applied to what actually happened.
+   - A loan that was not refinanced is kept but excluded from training, since
+     its counterfactual is unknown.
+4. **Export.** `python -m app.ml.export_outcomes --out ../ml/data/real_outcomes.csv`
+   writes one row per labelled outcome: the numeric features, the realized
+   saving and the label. No user, loan or analysis identifiers are written.
+5. **Train.**
+   `python -m app.ml.train --data ../ml/data/real_outcomes.csv --provenance "<source, period, labelling>" --version refinance-v2`.
+   `app/ml/datasets.py::load_real_csv` refuses the data when:
+   - no provenance statement is given;
+   - the file is marked `SYNTHETIC`;
+   - columns are missing, or values are non-numeric, non-finite or out of
+     range (the error names the line);
+   - there are fewer than 200 rows, or fewer than 20 of either class.
+6. **Record.** `model_metadata.json` records `dataset.type = "REAL"`,
+   `samples`, `provenance`, `source` and the file's `sha256`. The API's ML note
+   is built from that metadata, so the product keeps saying "SYNTHETIC" until
+   a model really was trained on real outcomes.
+7. **Ship.** Compare the new version's held-out metrics with the current one,
+   then point `ml/models/LATEST` at it.
+
+### Notebook
+
+`ml/notebooks/refinance_model_walkthrough.ipynb` (executed, outputs saved)
+covers:
+
+- the training data and how the label rule separates it;
+- held-out evaluation, reproducing the metadata's ROC-AUC of 0.9904;
+- the ROC curve;
+- calibration by decile: the model is overconfident in the upper middle, at
+  0.82 predicted vs 0.93 observed;
+- one explained prediction;
+- the real-data guardrails in action.
 
 ## Quality gates (`backend/tests/unit/test_ml.py`)
 

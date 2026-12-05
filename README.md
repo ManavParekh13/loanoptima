@@ -84,7 +84,7 @@ npm run dev                                          # http://localhost:5173 (pr
 ## Tests
 
 ```bash
-cd backend && python -m pytest                       # 180 tests: unit, property-based, integration, security, ML, latency
+cd backend && python -m pytest                       # 200 tests: unit, property-based, integration, security, ML, latency
 TEST_DATABASE_URL=postgresql+psycopg://... python -m pytest     # same suite against PostgreSQL (CI does this)
 cd frontend && npm test                              # Vitest + Testing Library (all pages)
 cd frontend && E2E_BASE_URL=http://localhost:8080 npm run e2e   # axe WCAG 2.1 AA audit, light + dark, screenshots in e2e/.screens
@@ -155,14 +155,14 @@ network as above).
 ```
 backend/   FastAPI app
   app/engine/     pure Decimal calculation engine (EMI, amortization, scenarios, optimizer, refinance)
-  app/ml/         features, training (synthetic data), registry, inference + explanations
+  app/ml/         features, datasets (synthetic or real outcomes), training, outcome export, registry, inference
   app/services/   ownership, persistence, caching
   app/api/        routes + dependencies          app/schemas/  request/response models
   app/core/       config, security, logging, middleware, errors
   app/db/         models + Alembic migrations
   tests/          unit/ integration/ performance/
 frontend/  React (Vite) app: pages/, components/, charts/, services/, hooks/, utils/
-ml/        models/ (versioned artifacts), evaluation/, training/, data/ (synthetic, git-ignored)
+ml/        models/ (versioned artifacts), evaluation/, training/, notebooks/ (model walkthrough), data/ (git-ignored)
 docs/      architecture.md · api.md · calculation-engine.md · database.md · ml.md
 scripts/   benchmark · seed_database · smoke_test · backup/restore · clean_room · make_env
 ```

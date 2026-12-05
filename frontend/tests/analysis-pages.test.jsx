@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OptimizationPage from '../src/pages/OptimizationPage';
 import RefinancingPage from '../src/pages/RefinancingPage';
 import { api } from '../src/services/api';
@@ -119,6 +119,10 @@ describe('OptimizationPage', () => {
 });
 
 describe('RefinancingPage', () => {
+  beforeEach(() => {
+    vi.spyOn(api, 'pastAnalyses').mockResolvedValue([]);
+  });
+
   it('requires an offered rate before calling the API', async () => {
     vi.spyOn(api, 'getLoan').mockResolvedValue(LOAN);
     const refinance = vi.spyOn(api, 'refinance');
@@ -158,3 +162,42 @@ describe('RefinancingPage', () => {
     expect(screen.queryByRole('meter')).not.toBeInTheDocument();
   });
 });
+
+describe('Past analyses and outcomes', () => {
+  const PAST = [
+    { prediction_id: 'p1', created_at: '2026-12-01T10:00:00Z', current_rate: 8.5, market_rate: 7.25, net_savings: 844175, deterministic_worthwhile: true, opportunity_level: 'HIGH', model_version: 'refinance-v1', outcome: null },
+    { prediction_id: 'p2', created_at: '2026-11-01T10:00:00Z', current_rate: 8.5, market_rate: 8.2, net_savings: 12000, deterministic_worthwhile: false, opportunity_level: 'LOW', model_version: 'refinance-v1', outcome: { refinanced: false, refinanced_on: null, realized_net_savings: null, notes: null, worthwhile: null, recorded_at: '2026-11-20T00:00:00Z' } },
+  ];
+
+  it('lists past analyses and records a refinanced outcome', async () => {
+    vi.spyOn(api, 'getLoan').mockResolvedValue(LOAN);
+    const past = vi.spyOn(api, 'pastAnalyses').mockResolvedValue(PAST);
+    const record = vi.spyOn(api, 'recordOutcome').mockResolvedValue({});
+    renderAt('/loans/l1/refinance', <RefinancingPage />, '/loans/:loanId/refinance');
+    const section = await screen.findByRole('region', { name: 'Past analyses' });
+    expect(within(section).getByText('Did not refinance')).toBeInTheDocument();
+    await userEvent.click(within(section).getByRole('button', { name: 'Record outcome' }));
+    const form = within(section).getByRole('form', { name: 'Record outcome' });
+    await userEvent.click(within(form).getByRole('button', { name: 'Save outcome' }));
+    expect(within(form).getByRole('alert')).toHaveTextContent(/net saving you actually realized/);
+    await userEvent.type(within(form).getByLabelText('Net saving realized (₹)'), '600000');
+    await userEvent.type(within(form).getByLabelText('Refinanced on'), '2027-02-01');
+    await userEvent.click(within(form).getByRole('button', { name: 'Save outcome' }));
+    expect(record).toHaveBeenCalledWith('p1', { refinanced: true, realized_net_savings: 600000, refinanced_on: '2027-02-01', notes: null });
+    expect(past).toHaveBeenCalledTimes(2); // reloaded after saving
+  });
+
+  it('sends no savings when the loan was not refinanced', async () => {
+    vi.spyOn(api, 'getLoan').mockResolvedValue(LOAN);
+    vi.spyOn(api, 'pastAnalyses').mockResolvedValue(PAST.slice(0, 1));
+    const record = vi.spyOn(api, 'recordOutcome').mockResolvedValue({});
+    renderAt('/loans/l1/refinance', <RefinancingPage />, '/loans/:loanId/refinance');
+    await userEvent.click(await screen.findByRole('button', { name: 'Record outcome' }));
+    await userEvent.selectOptions(screen.getByLabelText('Did you refinance?'), 'false');
+    expect(screen.queryByLabelText('Net saving realized (₹)')).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Notes (optional)'), 'Penalty too high');
+    await userEvent.click(screen.getByRole('button', { name: 'Save outcome' }));
+    expect(record).toHaveBeenCalledWith('p1', { refinanced: false, realized_net_savings: null, refinanced_on: null, notes: 'Penalty too high' });
+  });
+});
+

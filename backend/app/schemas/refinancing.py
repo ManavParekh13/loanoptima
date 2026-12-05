@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+from pydantic_core import PydanticCustomError
 
 from app.schemas.common import DISCLAIMER, Money, Rate
 
@@ -62,3 +64,43 @@ class RefinanceResponse(BaseModel):
     recommendation: str
     ml: MLAssessment
     disclaimer: str = DISCLAIMER
+
+
+class OutcomeIn(BaseModel):
+    """What happened after an analysis. A realized saving is needed when the loan was refinanced."""
+
+    refinanced: bool
+    realized_net_savings: Decimal | None = Field(default=None, ge=-1_000_000_000_000, le=1_000_000_000_000)
+    refinanced_on: date | None = None
+    notes: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> OutcomeIn:
+        if self.refinanced and self.realized_net_savings is None:
+            raise PydanticCustomError(
+                "INVALID_OUTCOME", "Enter the net saving you actually realized (negative if it cost you)"
+            )
+        if not self.refinanced and (self.realized_net_savings is not None or self.refinanced_on is not None):
+            raise PydanticCustomError("INVALID_OUTCOME", "Savings and date apply only if the loan was refinanced")
+        return self
+
+
+class OutcomeOut(BaseModel):
+    refinanced: bool
+    refinanced_on: date | None
+    realized_net_savings: Money | None
+    notes: str | None
+    worthwhile: bool | None  # label used for training; None when not refinanced (unknown counterfactual)
+    recorded_at: datetime
+
+
+class PredictionOut(BaseModel):
+    prediction_id: uuid.UUID
+    created_at: datetime
+    current_rate: Rate
+    market_rate: Rate
+    net_savings: Money
+    deterministic_worthwhile: bool
+    opportunity_level: str
+    model_version: str | None
+    outcome: OutcomeOut | None
