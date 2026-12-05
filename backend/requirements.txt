@@ -8,5 +8,6 @@ alembic==1.14.0
 psycopg[binary]==3.2.3
 PyJWT==2.10.1
 numpy==2.2.1
+scipy==1.14.1
 scikit-learn==1.6.0
 joblib==1.4.2

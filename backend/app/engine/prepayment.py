@@ -47,9 +47,7 @@ class MonthlyPrepayment:
         _require_positive(self.amount, "Monthly prepayment amount")
         _require_period(self.start_period, "start_period")
         if self.end_period is not None and self.end_period < self.start_period:
-            raise EngineValidationError(
-                "INVALID_PREPAYMENT", "end_period must not precede start_period", "end_period"
-            )
+            raise EngineValidationError("INVALID_PREPAYMENT", "end_period must not precede start_period", "end_period")
 
     def amount_for(self, period: int, payment_date: date | None) -> Decimal:
         if period < self.start_period:

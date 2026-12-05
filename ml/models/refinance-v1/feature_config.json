@@ -1,0 +1,49 @@
+{
+  "features": [
+    "current_interest_rate",
+    "market_interest_rate",
+    "rate_difference",
+    "outstanding_principal",
+    "remaining_months",
+    "current_emi",
+    "new_emi",
+    "estimated_refinance_cost",
+    "estimated_interest_saving"
+  ],
+  "optional_unused_features": [
+    "loan_to_value_ratio"
+  ],
+  "training_means": {
+    "current_interest_rate": 10.289919,
+    "market_interest_rate": 9.407902,
+    "rate_difference": 0.882017,
+    "outstanding_principal": 3724353.21375,
+    "remaining_months": 152.810833,
+    "current_emi": 68407.054237,
+    "new_emi": 66572.381859,
+    "estimated_refinance_cost": 71484.621897,
+    "estimated_interest_saving": 299152.84278
+  },
+  "training_min": {
+    "current_interest_rate": 6.5,
+    "market_interest_rate": 5.5,
+    "rate_difference": -3.01,
+    "outstanding_principal": 100359.0,
+    "remaining_months": 6.0,
+    "current_emi": 837.880658,
+    "new_emi": 703.615363,
+    "estimated_refinance_cost": 177.824,
+    "estimated_interest_saving": -5395558.808616
+  },
+  "training_max": {
+    "current_interest_rate": 14.0,
+    "market_interest_rate": 16.0,
+    "rate_difference": 4.32,
+    "outstanding_principal": 19934099.0,
+    "remaining_months": 300.0,
+    "current_emi": 2842508.511273,
+    "new_emi": 2833743.11079,
+    "estimated_refinance_cost": 798577.6999,
+    "estimated_interest_saving": 12915254.640451
+  }
+}

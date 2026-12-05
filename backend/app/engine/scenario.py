@@ -23,7 +23,7 @@ from typing import Any
 
 from app.engine.amortization import EmiChange, LoanTerms, RateChange, Schedule, generate_schedule
 from app.engine.errors import EngineValidationError
-from app.engine.money import D, ENGINE_CONTEXT, HUNDRED, ZERO, to_money
+from app.engine.money import ENGINE_CONTEXT, HUNDRED, ZERO, D, to_money
 from app.engine.prepayment import (
     AnnualPrepayment,
     CompositePrepayment,
@@ -157,9 +157,7 @@ def _check_amount_vs_outstanding(amount: Decimal, terms: LoanTerms, key: str = "
 
 def _check_period_in_range(period: int, terms: LoanTerms, key: str) -> None:
     if period < 1 or period > terms.months:
-        raise EngineValidationError(
-            "INVALID_SCENARIO_PARAMETER", f"{key} must be between 1 and {terms.months}", key
-        )
+        raise EngineValidationError("INVALID_SCENARIO_PARAMETER", f"{key} must be between 1 and {terms.months}", key)
 
 
 def build_levers(terms: LoanTerms, scenario_type: ScenarioType | str, params: Mapping[str, Any]) -> Levers:
@@ -174,7 +172,8 @@ def build_levers(terms: LoanTerms, scenario_type: ScenarioType | str, params: Ma
     penalty = _dec(params, "prepayment_penalty_percent", ZERO)
     if penalty < ZERO or penalty > HUNDRED:
         raise EngineValidationError(
-            "INVALID_SCENARIO_PARAMETER", "prepayment_penalty_percent must be between 0 and 100",
+            "INVALID_SCENARIO_PARAMETER",
+            "prepayment_penalty_percent must be between 0 and 100",
             "prepayment_penalty_percent",
         )
 

@@ -23,11 +23,11 @@ from typing import Literal
 from app.engine.emi import MAX_TENURE_MONTHS, calculate_emi, monthly_rate, validate_core_inputs
 from app.engine.errors import EngineValidationError
 from app.engine.money import (
-    D,
     ENGINE_CONTEXT,
     ONE,
     SETTLEMENT_TOLERANCE,
     ZERO,
+    D,
     to_money,
 )
 from app.engine.prepayment import PrepaymentPlan
@@ -224,9 +224,7 @@ def _generate(
             emi = emi * step.factor
         max_emi = max(max_emi, emi)
 
-        payment_date = (
-            add_months(terms.first_payment_date, period - 1) if terms.first_payment_date else None
-        )
+        payment_date = add_months(terms.first_payment_date, period - 1) if terms.first_payment_date else None
         opening = balance
         interest = opening * r
         payoff = opening + interest

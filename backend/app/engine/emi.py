@@ -1,8 +1,8 @@
 """EMI formula.
 
-    r   = annual_interest_rate / 12 / 100
-    EMI = P * r * (1 + r)^n / ((1 + r)^n - 1)
-    EMI = P / n                                   when r == 0
+r   = annual_interest_rate / 12 / 100
+EMI = P * r * (1 + r)^n / ((1 + r)^n - 1)
+EMI = P / n                                   when r == 0
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 from decimal import Decimal, localcontext
 
 from app.engine.errors import EngineValidationError
-from app.engine.money import D, ENGINE_CONTEXT, HUNDRED, ONE, TWELVE, ZERO
+from app.engine.money import ENGINE_CONTEXT, HUNDRED, ONE, TWELVE, ZERO, D
 
 MAX_TENURE_MONTHS = 1200  # 100 years: generous upper bound that still rejects nonsense
 MAX_ANNUAL_RATE = Decimal(100)
@@ -18,9 +18,7 @@ MAX_ANNUAL_RATE = Decimal(100)
 
 def validate_core_inputs(principal: Decimal, annual_rate: Decimal, months: int) -> None:
     if principal <= ZERO:
-        raise EngineValidationError(
-            "INVALID_LOAN_PARAMETER", "Principal must be greater than zero", "principal"
-        )
+        raise EngineValidationError("INVALID_LOAN_PARAMETER", "Principal must be greater than zero", "principal")
     if annual_rate < ZERO:
         raise EngineValidationError(
             "INVALID_LOAN_PARAMETER",
@@ -32,9 +30,7 @@ def validate_core_inputs(principal: Decimal, annual_rate: Decimal, months: int) 
             "INVALID_LOAN_PARAMETER", "Interest rate must not exceed 100%", "annual_interest_rate"
         )
     if not isinstance(months, int) or isinstance(months, bool) or months < 1:
-        raise EngineValidationError(
-            "INVALID_LOAN_PARAMETER", "Tenure must be at least one month", "tenure_months"
-        )
+        raise EngineValidationError("INVALID_LOAN_PARAMETER", "Tenure must be at least one month", "tenure_months")
     if months > MAX_TENURE_MONTHS:
         raise EngineValidationError(
             "INVALID_LOAN_PARAMETER",

@@ -26,7 +26,7 @@ from typing import Any, Literal
 from app.engine.amortization import LoanTerms
 from app.engine.emi import calculate_emi
 from app.engine.errors import EngineValidationError
-from app.engine.money import D, ENGINE_CONTEXT, ONE, ZERO
+from app.engine.money import ENGINE_CONTEXT, ONE, ZERO, D
 from app.engine.scenario import (
     Levers,
     ScenarioComparison,
@@ -154,24 +154,31 @@ def generate_candidates(terms: LoanTerms, c: OptimizationConstraints) -> list[Ca
         target = _min_feasible_tenure(terms, emi + c.monthly_budget)
         if target is not None and target < terms.months:
             out.append(
-                Candidate(f"Tenure reduction to {target} months", ScenarioType.TENURE_REDUCTION,
-                          {"target_months": target})
+                Candidate(
+                    f"Tenure reduction to {target} months", ScenarioType.TENURE_REDUCTION, {"target_months": target}
+                )
             )
 
     if c.lump_sum_available > ZERO:
         amount = min(_whole(c.lump_sum_available), _whole(terms.principal))
         if amount > ZERO:
             out.append(
-                Candidate(f"One-time prepayment {amount}", ScenarioType.ONE_TIME_PREPAYMENT,
-                          {"amount": str(amount), "period": 1, **penalty})
+                Candidate(
+                    f"One-time prepayment {amount}",
+                    ScenarioType.ONE_TIME_PREPAYMENT,
+                    {"amount": str(amount), "period": 1, **penalty},
+                )
             )
 
     if c.annual_lump_sum > ZERO and terms.months >= 12:
         amount = min(_whole(c.annual_lump_sum), _whole(terms.principal))
         if amount > ZERO:
             out.append(
-                Candidate(f"Annual prepayment {amount}", ScenarioType.ANNUAL_PREPAYMENT,
-                          {"amount": str(amount), "start_period": 12, **penalty})
+                Candidate(
+                    f"Annual prepayment {amount}",
+                    ScenarioType.ANNUAL_PREPAYMENT,
+                    {"amount": str(amount), "start_period": 12, **penalty},
+                )
             )
 
     if c.market_rate is not None and c.market_rate < terms.annual_rate:
@@ -217,9 +224,7 @@ def _utilisation(cmp: ScenarioComparison, m: ScenarioMetrics, cand: Candidate, c
     return min(max(parts), ONE)
 
 
-def _feasibility(
-    cand: Candidate, m: ScenarioMetrics, cmp: ScenarioComparison, c: OptimizationConstraints
-) -> list[str]:
+def _feasibility(cand: Candidate, m: ScenarioMetrics, cmp: ScenarioComparison, c: OptimizationConstraints) -> list[str]:
     reasons: list[str] = []
     if cmp.extra_monthly_cash > c.monthly_budget + BUDGET_TOLERANCE:
         reasons.append(
@@ -268,11 +273,8 @@ def optimize(terms: LoanTerms, constraints: OptimizationConstraints) -> Optimiza
             score = w_sav * max(sav, ZERO) + w_ten * max(ten, ZERO) + w_liq * liq
             e.score = score.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
 
-        feasible.sort(
-            key=lambda e: (-e.score, -(e.comparison.net_savings if e.comparison else ZERO), e.candidate.name)
-        )
+        feasible.sort(key=lambda e: (-e.score, -(e.comparison.net_savings if e.comparison else ZERO), e.candidate.name))
         for i, e in enumerate(feasible, start=1):
             e.rank = i
         recommended = feasible[0]  # baseline is always feasible
         return OptimizationResult(baseline, feasible, infeasible, recommended, (w_sav, w_ten, w_liq))
-

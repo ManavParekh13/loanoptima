@@ -1,0 +1,64 @@
+{
+  "model_version": "refinance-v1",
+  "selected_model": "logistic_regression",
+  "selection_rule": "roc_auc; random_forest only if it beats logistic_regression by > 0.01",
+  "trained_at": "2026-12-04T17:48:31+00:00",
+  "dataset": {
+    "type": "SYNTHETIC",
+    "description": "Loans and offers sampled from documented ranges; labels from the deterministic engine. Not real-world financial data.",
+    "samples": 6000,
+    "seed": 42,
+    "positive_rate": 0.4498,
+    "label_rule": "net_savings >= max(25000, 1% of outstanding_principal)"
+  },
+  "split": {
+    "test_size": 0.2,
+    "stratified": true,
+    "train": 4800,
+    "test": 1200
+  },
+  "evaluation": {
+    "logistic_regression": {
+      "accuracy": 0.9425,
+      "precision": 0.9486,
+      "recall": 0.9222,
+      "f1": 0.9352,
+      "roc_auc": 0.9904,
+      "confusion_matrix": [
+        [
+          633,
+          27
+        ],
+        [
+          42,
+          498
+        ]
+      ]
+    },
+    "random_forest": {
+      "accuracy": 0.9858,
+      "precision": 0.9798,
+      "recall": 0.9889,
+      "f1": 0.9843,
+      "roc_auc": 0.9989,
+      "confusion_matrix": [
+        [
+          649,
+          11
+        ],
+        [
+          6,
+          534
+        ]
+      ]
+    }
+  },
+  "thresholds": {
+    "high": 0.7,
+    "medium": 0.4
+  },
+  "versions": {
+    "python": "3.12.16",
+    "scikit_learn": "1.6.0"
+  }
+}

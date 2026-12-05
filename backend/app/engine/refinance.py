@@ -19,7 +19,7 @@ from decimal import Decimal, localcontext
 
 from app.engine.amortization import LoanTerms, Schedule, generate_schedule
 from app.engine.errors import EngineValidationError
-from app.engine.money import D, ENGINE_CONTEXT, HUNDRED, ZERO
+from app.engine.money import ENGINE_CONTEXT, HUNDRED, ZERO, D
 
 
 @dataclass(frozen=True)
