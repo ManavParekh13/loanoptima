@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { Disclaimer, Loading } from './ui';
@@ -42,7 +43,9 @@ export default function Layout() {
         </div>
       </header>
       <main id="main" className="container" tabIndex={-1}>
-        <Outlet />
+        <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
       </main>
       <footer className="container footer">
         <Disclaimer />

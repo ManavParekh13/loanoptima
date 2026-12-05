@@ -11,6 +11,7 @@
   --accent: #1b64be;
   --accent-hover: #1757ac;
   --accent-soft: #e6f0fc;
+  --on-accent: #ffffff;
   --good: #006c10;
   --good-soft: #e5f4e7;
   --bad: #b3261e;
@@ -40,6 +41,7 @@
     --accent: #519ced;
     --accent-hover: #6aabf1;
     --accent-soft: #14273d;
+    --on-accent: #0b0b0b; /* white on the lighter dark-mode blue is only 2.9:1 */
     --good: #53c556;
     --good-soft: #13261a;
     --bad: #f28b82;
@@ -66,6 +68,8 @@ body {
 }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
+/* Links inside running text must not rely on colour alone (WCAG 1.4.1). */
+:where(p, li, span, td, .alert) > a { text-decoration: underline; text-underline-offset: 2px; }
 h1 { font-size: 1.6rem; margin: 0.15rem 0 0.25rem; letter-spacing: -0.01em; }
 h2 { font-size: 1.25rem; margin: 0 0 0.5rem; }
 .h3 { font-size: 1.05rem; margin: 0 0 0.75rem; }
@@ -174,11 +178,13 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 input[disabled], select[disabled] { opacity: 0.65; }
 .checkbox { display: flex; gap: 0.5rem; align-items: center; font-size: 0.9rem; margin-bottom: 1rem; }
 .checkbox input { width: auto; min-height: 0; }
-.segmented { border: 0; padding: 0; margin: 0 0 1rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; background: var(--surface-2); border-radius: 10px; padding: 0.25rem; }
-.segmented legend { font-size: 0.85rem; font-weight: 500; margin-bottom: 0.4rem; padding: 0; float: left; width: 100%; }
-.segmented label { text-align: center; padding: 0.45rem 0.25rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem; color: var(--text-secondary); }
+.segmented { border: 0; padding: 0; margin: 0 0 1rem; min-width: 0; }
+.segmented legend { font-size: 0.85rem; font-weight: 500; margin-bottom: 0.4rem; padding: 0; }
+.segmented__options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; background: var(--surface-2); border-radius: 10px; padding: 0.25rem; }
+.segmented label { position: relative; display: grid; place-items: center; text-align: center; padding: 0.45rem 0.25rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem; line-height: 1.25; color: var(--text-secondary); }
 .segmented label.is-active { background: var(--surface-1); color: var(--text-primary); font-weight: 600; box-shadow: var(--shadow); }
-.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+/* Visually hidden but focusable; contained by its label so it can't widen the page. */
+.segmented input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .segmented label:has(input:focus-visible) { outline: 2px solid var(--accent); }
 
 /* ---------- buttons ---------- */
@@ -190,7 +196,7 @@ input[disabled], select[disabled] { opacity: 0.65; }
 }
 .btn:hover { background: var(--surface-2); text-decoration: none; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn--primary:hover { background: var(--accent-hover); }
 .btn--ghost { background: transparent; }
 .btn--danger { color: var(--bad); }

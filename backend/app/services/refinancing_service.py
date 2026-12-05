@@ -21,6 +21,7 @@ from app.ml.model_registry import ModelUnavailableError
 from app.ml.predict import Prediction, get_registry, predict
 from app.schemas.refinancing import DriverOut, MLAssessment, RefinanceRequest, RefinanceResponse
 from app.services.loan_service import loan_terms
+from app.utils.inr import format_inr
 
 log = logging.getLogger(__name__)
 
@@ -32,13 +33,13 @@ ML_NOTE = (
 
 def _recommendation(worthwhile: bool, net: Decimal, breakeven: int | None, pred: Prediction | None) -> str:
     if worthwhile:
-        msg = f"Refinancing looks worth investigating: estimated net saving ₹{to_money(net):,}"
+        msg = f"Refinancing looks worth investigating: estimated net saving {format_inr(net)}"
         if breakeven:
             msg += f", costs recovered in about {breakeven} months"
         msg += "."
     elif net > 0:
         msg = (
-            f"Small estimated net saving (₹{to_money(net):,}) - below the threshold where the "
+            f"Small estimated net saving ({format_inr(net)}) - below the threshold where the "
             "effort and risk of switching are usually justified."
         )
     else:
