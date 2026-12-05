@@ -27,7 +27,7 @@ def test_jwt_roundtrip_and_expiry():
     s = get_settings()
     expired = jwt.encode({"sub": str(uid), "exp": int(time.time()) - 10, "type": "access"}, s.jwt_secret, "HS256")
     assert decode_access_token(expired) is None
-    forged = jwt.encode({"sub": str(uid), "exp": int(time.time()) + 60, "type": "access"}, "other-secret", "HS256")
+    forged = jwt.encode({"sub": str(uid), "exp": int(time.time()) + 60, "type": "access"}, "another-secret-that-is-long-enough-32b", "HS256")
     assert decode_access_token(forged) is None
     wrong_type = jwt.encode({"sub": str(uid), "exp": int(time.time()) + 60, "type": "refresh"}, s.jwt_secret, "HS256")
     assert decode_access_token(wrong_type) is None
