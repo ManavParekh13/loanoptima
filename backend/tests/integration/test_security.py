@@ -94,3 +94,10 @@ def test_production_requires_real_secret():
 
     with pytest.raises(RuntimeError):
         Settings(environment="production", jwt_secret="dev-only-insecure-secret-change-me").validate_for_runtime()
+
+
+def test_cors_origins_parse_from_comma_separated_env(monkeypatch):
+    monkeypatch.setenv("CORS_ORIGINS", "http://a.example, http://b.example")
+    assert Settings().cors_origins == ["http://a.example", "http://b.example"]
+    monkeypatch.setenv("CORS_ORIGINS", '["http://c.example"]')
+    assert Settings().cors_origins == ["http://c.example"]

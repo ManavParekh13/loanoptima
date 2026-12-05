@@ -33,3 +33,4 @@ ml/data/*.csv
 Thumbs.db
 .idea/
 .vscode/
+backups/

@@ -266,7 +266,8 @@ def optimize(terms: LoanTerms, constraints: OptimizationConstraints) -> Optimiza
         best_sav = max((e.comparison.net_savings for e in feasible if e.comparison), default=ZERO)
         best_ten = max((e.comparison.tenure_reduction for e in feasible if e.comparison), default=0)
         for e in feasible:
-            assert e.comparison is not None and e.metrics is not None
+            if e.comparison is None or e.metrics is None:  # feasible entries always carry both
+                raise RuntimeError("feasible candidate without metrics")
             sav = e.comparison.net_savings / best_sav if best_sav > ZERO else ZERO
             ten = D(e.comparison.tenure_reduction) / D(best_ten) if best_ten > 0 else ZERO
             liq = ONE - _utilisation(e.comparison, e.metrics, e.candidate, constraints)
